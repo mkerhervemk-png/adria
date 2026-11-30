@@ -50,3 +50,12 @@ Départ : `adria-core` 7015a1c (0.22.5 + G0.1), production observée 0.22.5 dém
   d'identité fiable), sauvegarde OMEGA planifiée (pas de rotation : disque), ingress strict, restauration live.
 - Prochaine étape : renseigner `omega_identites` (user_id HA de chaque adulte) puis activer progressivement
   `omega_apprentissage`, `omega_anticipation`, et le conseil avec plafonds.
+
+## 0.23.1 / 0.23.2 — déploiement constaté en production (30/11/2026)
+- 0.23.0 installée à 03h11 mais refusée au démarrage par le Supervisor : liste `omega_identites` du schéma sans
+  valeur par défaut. 0.23.1 : valeurs par défaut `[]` + test (chaque liste/option obligatoire a sa valeur).
+- 0.23.1 en marche à 03h19 : mémoire intacte (33 410 lignes), agenda en échec identifié : `calendar.livebox_6_call_log`.
+- 0.23.2 : journaux d'appels exclus de « Mon passé ». Constaté à 07h07 : version 0.23.2, `sensor.adria_core` = ok,
+  aucune erreur, 33 497 lignes, `sensor.adria_core_omega` présent sans donnée privée, 3 identités configurées.
+- Sauvegarde préalable : 77d9bd4e (0.22.5). Tests : 662 (local et image CI).
+- Prochaine étape : activer `omega_apprentissage`, puis `omega_anticipation` ; conseil seulement avec plafonds.
