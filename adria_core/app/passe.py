@@ -159,12 +159,20 @@ class AgentPasse:
                 and not CALENDRIERS_EXCLUS.search(e["entity_id"] + " "
                                                    + str(e.get("attributes", {}).get("friendly_name") or ""))]
         nouvelles = 0
+        echecs = []
         for cal in cals:
-            rep = await self.core.appel("POST", "/services/calendar/get_events?return_response", {
-                "entity_id": cal, "start_date_time": f"{debut.isoformat()} 00:00:00",
-                "end_date_time": fin.strftime("%Y-%m-%d %H:%M:%S")}, delai=120)
-            evs = ((rep.get("service_response") or {}).get(cal) or {}).get("events") or []
-            nouvelles += mem.ajouter("agenda", lignes_agenda(evs), maintenant)
+            try:
+                rep = await self.core.appel("POST", "/services/calendar/get_events?return_response", {
+                    "entity_id": cal, "start_date_time": f"{debut.isoformat()} 00:00:00",
+                    "end_date_time": fin.strftime("%Y-%m-%d %H:%M:%S")}, delai=120)
+                evs = rep["service_response"][cal]["events"]
+                if not isinstance(evs, list):
+                    raise ValueError("events invalides")
+                nouvelles += mem.ajouter("agenda", lignes_agenda(evs), maintenant)
+            except Exception:
+                echecs.append(cal)
+        if echecs:
+            raise RuntimeError("agendas non lus: " + ", ".join(echecs))
         mem.meta("passe_agenda_jusqu_a", maintenant.date().isoformat())
         return nouvelles
 

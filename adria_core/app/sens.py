@@ -10,6 +10,9 @@
 Interrupteur : input_boolean.adria_core_sens.
 """
 
+import asyncio
+from collections import OrderedDict
+import hashlib
 import logging
 import math
 import struct
@@ -53,6 +56,9 @@ class Sens:
         self.seuil = seuil
         self.session = None
         self.indexation: dict = {}
+        self._query_cache = OrderedDict()
+        self._query_lock = asyncio.Lock()
+        self._index_lock = asyncio.Lock()
         self._cache: tuple | None = None   # (nb, ids, matrice) gardé en mémoire
         self.m.db.execute(
             "CREATE TABLE IF NOT EXISTS vecteurs (ligne_id INTEGER PRIMARY KEY, modele TEXT NOT NULL,"
@@ -99,6 +105,10 @@ class Sens:
 
     async def indexer(self, max_lignes: int = 20000, pause: float = 0.2) -> dict:
         """Calcule les vecteurs manquants (les plus récents d'abord), par lots."""
+        async with self._index_lock:
+            return await self._indexer(max_lignes, pause)
+
+    async def _indexer(self, max_lignes, pause):
         t0 = time.monotonic()
         faites, erreur = 0, None
         while faites < max_lignes:
@@ -106,7 +116,8 @@ class Sens:
             if not lot:
                 break
             try:
-                vs = await self.vecteurs([t for _, t in lot])
+                async with self._query_lock:
+                    vs = await self.vecteurs([t for _, t in lot])
             except Exception as e:
                 erreur = f"{type(e).__name__}: {str(e)[:120]}"
                 break
@@ -116,6 +127,7 @@ class Sens:
             self.m.db.executemany("INSERT OR REPLACE INTO vecteurs (ligne_id, modele, v) VALUES (?, ?, ?)",
                                   [(i, self.modele, emballer(v)) for (i, _), v in zip(lot, vs)])
             self.m.db.commit()
+            self._cache = None
             faites += len(lot)
             await _dormir(pause)
         self._cache = None
@@ -134,7 +146,7 @@ class Sens:
     # ---------------------------------------------------------------- recherche
     def _matrice(self):
         nb = self.m.db.execute("SELECT COUNT(*) FROM vecteurs WHERE modele = ?", (self.modele,)).fetchone()[0]
-        if self._cache and self._cache[0] == nb:
+        if self._cache and self._cache[0] == (self.modele, nb):
             return self._cache[1], self._cache[2]
         rows = self.m.db.execute("SELECT ligne_id, v FROM vecteurs WHERE modele = ?", (self.modele,)).fetchall()
         ids = [r[0] for r in rows]
@@ -142,7 +154,7 @@ class Sens:
             mat = np.frombuffer(b"".join(r[1] for r in rows), dtype=np.float32).reshape(len(rows), -1)
         else:
             mat = [deballer(r[1]) for r in rows]
-        self._cache = (nb, ids, mat)
+        self._cache = ((self.modele, nb), ids, mat)
         return ids, mat
 
     def classer(self, q: list[float], n: int) -> list[tuple[int, float]]:
@@ -162,16 +174,45 @@ class Sens:
         haut = paires[0][1]
         return [(i, s) for i, s in paires if s >= self.seuil and s >= haut - ECART]
 
+    async def _query_vector(self, question: str, delai: float):
+        # Cache only embeddings, never results or permissions. One request at a time.
+        key = (self.url, self.modele, hashlib.sha256(question.encode()).digest())
+        async def fetch():
+            async with self._query_lock:
+                now = time.monotonic()
+                entry = self._query_cache.get(key)
+                if entry and now - entry[0] < 300:
+                    self._query_cache.move_to_end(key)
+                    return list(entry[1])
+                self._query_cache.pop(key, None)
+                vs = await self.vecteurs([question], delai=delai)
+                if not vs:
+                    return None
+                v = vs[0]
+                if v and len(v) <= 4096 and all(math.isfinite(x) for x in v) and any(v):
+                    self._query_cache[key] = (time.monotonic(), tuple(v))
+                    while len(self._query_cache) > 32:
+                        self._query_cache.popitem(last=False)
+                return v
+        return await asyncio.wait_for(fetch(), timeout=delai)
+
     async def chercher(self, question: str, n: int = 5, exclure: list[str] | None = None,
                        delai: float = 10) -> list[dict]:
-        vs = await self.vecteurs([question[:MAX_CAR]], delai=delai)
-        if not vs:
+        vector = await self._query_vector(question[:MAX_CAR], delai)
+        if not vector:
             return []
         from store import cle_doublon
         res, vus = [], set()
-        for ligne_id, score in self.classer(vs[0], n):
-            r = self.m.db.execute("SELECT source, resume, detail, date_evt FROM lignes WHERE id = ?",
-                                  (ligne_id,)).fetchone()
+        candidats = self.classer(vector, n)
+        ids = [i for i, _ in candidats]
+        lignes = {}
+        for debut in range(0, len(ids), 500):
+            lot = ids[debut:debut + 500]
+            place = ",".join("?" for _ in lot)
+            lignes.update((r["id"], r) for r in self.m.db.execute(
+                f"SELECT id, source, resume, detail, date_evt FROM lignes WHERE id IN ({place})", lot))
+        for ligne_id, score in candidats:
+            r = lignes.get(ligne_id)
             if not r or r["source"] in (exclure or []):
                 continue
             cle = cle_doublon(r["resume"])

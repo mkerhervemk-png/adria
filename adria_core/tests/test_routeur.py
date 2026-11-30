@@ -204,3 +204,36 @@ def test_r3_routeur_bascule_apres_3_erreurs_500():
     ha.appels.clear()
     r = lancer(rt.demander("Q", "interactif"))
     assert r["moteur"] == "gemini_lite" and [a[0] for a in ha.appels] == ["gemini_lite"]
+
+
+def test_omega_quota_invalide():
+    ha = FauxHA({'gemini_lite': 'Bonjour'}, {'counter.avatar_gemini_calls_today': 'unavailable'})
+    r = lancer(Routeur(ha).demander('Q', 'interactif'))
+    assert r['moteur'] == 'gemini_lite'
+
+
+def test_omega_telemetrie_indisponible():
+    ha = FauxHA({'gemini': 'Bonjour'})
+    async def panne(*args):
+        raise RuntimeError('offline')
+    ha.noter = ha.statut = panne
+    assert lancer(Routeur(ha).demander('Q', 'interactif'))['ok']
+
+
+def test_omega_local_only_never_cloud():
+    ha = FauxHA({'gemini': 'Cloud', 'ollama': 'Locale'})
+    r = lancer(Routeur(ha).demander('Prive', 'profond', local_uniquement=True))
+    assert r['moteur'] == 'ollama'
+    assert [a[0] for a in ha.appels] == ['ollama']
+
+
+def test_omega_local_only_conflicting_override():
+    ha = FauxHA({'gemini': 'Cloud'})
+    r = lancer(Routeur(ha).demander('Prive', seulement='gemini', local_uniquement=True))
+    assert not r['ok'] and not ha.appels
+
+
+def test_omega_local_only_disabled():
+    ha = FauxHA({'gemini': 'Cloud'}, {'input_boolean.adria_ollama_secours_actif': 'off'})
+    r = lancer(Routeur(ha).demander('Prive', local_uniquement=True))
+    assert not r['ok'] and not ha.appels

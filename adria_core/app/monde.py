@@ -145,21 +145,31 @@ class AgentMonde:
         if self._cal_quand and maintenant - self._cal_quand < timedelta(minutes=15):
             return
         fin = maintenant + timedelta(hours=26)
+        self._cal_quand = maintenant
+        for cal in CALENDRIERS:
+            try:
+                rep = await self.core.appel("POST", "/services/calendar/get_events?return_response", {
+                    "entity_id": cal, "start_date_time": maintenant.isoformat(),
+                    "end_date_time": fin.isoformat()})
+                evs = rep["service_response"][cal]["events"]
+                if not isinstance(evs, list):
+                    raise ValueError("events invalides")
+                self._evs.update(evenements(rep))
+            except Exception:
+                LOG.warning("Agenda non lu : %s", cal)
         try:
-            rep = await self.core.appel("POST", "/services/calendar/get_events?return_response", {
-                "entity_id": list(CALENDRIERS), "start_date_time": maintenant.isoformat(),
-                "end_date_time": fin.isoformat()})
-            self._evs = evenements(rep)
             rep = await self.core.appel("POST", "/services/calendar/get_events?return_response", {
                 "entity_id": ANNIV, "start_date_time": maintenant.replace(hour=0, minute=0).isoformat(),
                 "end_date_time": (maintenant + timedelta(days=8)).isoformat()})
-            self._anniv = ((rep or {}).get("service_response") or {}).get(ANNIV, {}).get("events", [])
+            self._anniv = rep["service_response"][ANNIV]["events"]
+        except Exception:
+            LOG.warning("Anniversaires non lus")
+        try:
             rep = await self.core.appel("POST", "/services/weather/get_forecasts?return_response",
                                         {"entity_id": METEO, "type": "hourly"})
-            self._pluie = ((rep or {}).get("service_response") or {}).get(METEO, {}).get("forecast", [])
-            self._cal_quand = maintenant
-        except Exception as e:
-            LOG.warning("Agendas / météo non lus : %s", str(e)[:120])
+            self._pluie = rep["service_response"][METEO]["forecast"]
+        except Exception:
+            LOG.warning("Meteo non lue")
 
     async def calculer(self, data: dict | None = None) -> dict | None:
         if await self.core.etat(INTERRUPTEUR) != "on" and not (data or {}).get("forcer"):

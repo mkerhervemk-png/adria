@@ -1,0 +1,33 @@
+# Transmission ADRIA OMEGA
+
+Base : archive adria-adria-core.zip, Core 0.22.5. Correctifs locaux cumulés F01/F02/F05/F06. Aucun déploiement attesté.
+
+- F01 : passe.py, monde.py, tests d'intégration agenda.
+- F02 : routeur.py, omega_router.py, tests routeur.
+- F05 : confidentialite.py, tests sécurité ; compatibilité des anciens événements à revoir.
+- F06 : maintenance.py, tests maintenance ; diagnostic partiel.
+- F03/F04/F07/F08/F09/F10 : non terminés.
+- F11 : contrat de maintenance partagé AGENTS.md et CLAUDE.md ; pas de service d'exécution autonome ni de nouveau droit MCP.
+
+Le module historique evolution.py enregistre les leçons et corrections ; il ne modifie pas le code source. Conserver cette distinction.
+
+## Universal Agent Bridge
+Validateur de propositions local : agent_bridge.py. Identite authentifiee et registre administrateur requis en amont. Aucun transport, aucune execution ni autorisation de deploiement. 474 tests locaux reussis.
+
+## F13
+Local in-memory credential registry: issue, revoke, authenticated proposal validation. No transport, persistence or deployment. 480 tests passed.
+
+## F04
+Backup staging component, SQLite online backup and Guardian lock, allowlisted media, SHA-256 verification. No scheduling or restore integration. 484 tests passed.
+
+## F12/F14
+F12 stages inert proposals. F14 adds authenticated peer review, author exclusion, reviewer allowlist and content hash verification. Reviews are volatile and never authorize deployment. 498 tests passed locally. No production changes.
+
+## OMEGA FUSION 01
+Local cumulative suite: 552 passed. Cross-module evolution test; revoked reviewers no longer count. No production deployment or API exposure.
+
+## Fusion 02
+Opt-in aiohttp REST application factory, no production listener. Bearer credentials and agent allowlist; stage inert base64 payloads, inspect own proposals or reviewer status, peer review. No deployment endpoint. MCP adapter, TLS, quotas, persistent identity and trusted runner remain pending. 553 local tests passed.
+
+## Fusion 04-A
+Verified offline restore staging, trusted external manifest digest required, strict top-level allowlist. No live restore, scheduling or crash-atomic activation. 568 tests passed.

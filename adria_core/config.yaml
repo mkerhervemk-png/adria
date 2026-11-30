@@ -16,6 +16,8 @@ map:
   - type: media
     read_only: false
 options:
+  omega_backup_enabled: false
+  omega_strict_event_ingress: false
   heure_sync: "03:30"
   listes:
     - todo.adria_journal
@@ -36,6 +38,7 @@ options:
     - input_select.quart_mael
     - input_boolean.mode_nuit
   mcp_jetons: []
+  memoire_listes_strictes: false
   memoire_sources_enfant: []
   memoire_sources_inconnu: []
   ollama_url: http://76e18fb5-ollama:11434
@@ -65,6 +68,8 @@ options:
     - prenom: Aelia
       responsable: false
 schema:
+  omega_backup_enabled: bool?
+  omega_strict_event_ingress: bool?
   sens_modele: str?
   sens_seuil: float(0.3,0.95)?
   mcp_jeton: password?
@@ -72,6 +77,7 @@ schema:
   mcp_jetons:
     - jeton: password
       profil: list(adulte|enfant|inconnu)
+  memoire_listes_strictes: bool?
   memoire_sources_enfant:
     - str?
   memoire_sources_inconnu:

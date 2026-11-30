@@ -31,6 +31,8 @@ from general import AgentGeneral
 from menus import AgentMenus
 from formulaires import AgentFormulaires
 from guardian import Guardian
+from strict_ingress import prepare_event
+from backup_runtime import BackupRuntime
 from habitudes import AgentHabitudes
 from maintenance import AgentMaintenance
 from analyse import AgentAnalyse, HEURES as HEURES_ANALYSE
@@ -108,8 +110,8 @@ class Core:
         # v0.21.2 (R1) : jetons MCP avec profil, politique de confidentialité côté serveur
         self.mcp_jetons = lire_jetons(self.mcp_jeton, opts.get("mcp_jetons") or [],
                                       opts.get("mcp_jeton_profil"))
-        self.politique = CF.Politique(self.memoire, opts.get("memoire_sources_enfant") or None,
-                                      opts.get("memoire_sources_inconnu") or None)
+        self.politique = CF.Politique(self.memoire, CF.sources_configurees(opts, "memoire_sources_enfant"),
+                                      CF.sources_configurees(opts, "memoire_sources_inconnu"))
         self.mcp: ServeurMCP | None = None
         self.deja_connecte = False
         self.routeur = Routeur(self)
@@ -160,7 +162,11 @@ class Core:
         # ASCENSION (v0.22.0) : Guardian indépendant (S3), BRAIN v1 (S2), banc d'évaluation (S1)
         self.registre = AN.Registre()  # révision 6 : /media/adria_core_ancres/guardian.jsonl
         self.guardian = Guardian(self.memoire, self.etat, self.registre)
+        self.backup_runtime = BackupRuntime(BASE, self.registre,
+                                            enabled=opts.get("omega_backup_enabled", False))
         self.brain = BR.Brain(self, self.guardian)
+        self.strict_event_ingress = opts.get("omega_strict_event_ingress", False) is True
+        self.voice_context = None  # optional trusted ingress; legacy path unchanged
         self.banc_en_cours = False
         self.heure_rappel: str = opts.get("courrier_heure_rappel") or "10:00"
         self.dernier_moteur: str | None = None
@@ -841,6 +847,15 @@ class Core:
         return res
 
     async def brain_voix(self, data: dict) -> dict:
+        data = prepare_event(data, strict=self.strict_event_ingress)
+        if data is None:
+            return {"req_id": "", "ok": False, "texte": "", "statut": "ignore", "refus": "unverified_event"}
+        if self.voice_context is not None and str(data.get("voix")).lower() == "true":
+            prepared = self.voice_context.prepare(data)
+            if prepared is None:
+                return {"req_id": data.get("req_id", ""), "ok": False,
+                        "texte": "", "statut": "ignore", "refus": "voice_policy"}
+            data = prepared
         res = await self.brain.repondre(data)
         await self.publier_capteur(BR.CAPTEUR, self.brain.etat())
         return res
@@ -1084,6 +1099,7 @@ class Core:
                                  self.planifier(HEURE_FAMILLE, self.famille_matin),
                                  self.monde.boucle(),
                                  self.planifier("23:55", self.publier_brain),
+                                 self.planifier("04:45", self.backup_runtime.tick),
                                  *(self.planifier(h, self.analyser) for h in HEURES_ANALYSE))
 
 
