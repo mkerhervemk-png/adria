@@ -204,8 +204,10 @@ class Routeur:
         # Explicit trusted caller policy: never fall back to cloud.
         if local_uniquement:
             chaine = [("ollama", 90)] if seulement in ("", "ollama") else []
-        budget = Deadline(sum(d for _, d in chaine) + 5 if seulement else
-                          {"interactif": 25, "brain": 30, "rapide": 180, "profond": 240}[prof])
+        # 0.23.0 : les chaînes de fond (rapide, profond) gardent leur durée historique complète, pour que le
+        # secours local (Ollama) reste atteignable ; seules les chaînes interactives ont un plafond court.
+        budget = Deadline(sum(d for _, d in chaine) + 5 if seulement or prof in ("rapide", "profond") else
+                          {"interactif": 25, "brain": 30}[prof])
         essais = []
         for moteur, delai in chaine:
             if budget.remaining() <= 0:

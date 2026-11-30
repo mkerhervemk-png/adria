@@ -43,5 +43,14 @@ class SelfLearning:
     def confirmed(self, owner):
         return self.db.execute("SELECT id,subject,content FROM learning_events e WHERE owner=? AND state='confirmed' AND NOT EXISTS (SELECT 1 FROM learning_events n WHERE n.previous=e.id) ORDER BY id", (self._text(owner, 200),)).fetchall()
 
+    def heads(self, owner, states=('observation', 'hypothesis')):
+        """Dernier etat de chaque chaine du proprietaire (lecture seule)."""
+        place = ','.join('?' for _ in states)
+        return self.db.execute(f"SELECT id,subject,content,state FROM learning_events e WHERE owner=? AND state IN ({place}) AND NOT EXISTS (SELECT 1 FROM learning_events n WHERE n.previous=e.id) ORDER BY id", (self._text(owner, 200), *states)).fetchall()
+
+    def counts(self):
+        """Comptes par etat courant, sans contenu ni proprietaire (capteur public)."""
+        return dict(self.db.execute("SELECT state, COUNT(*) FROM learning_events e WHERE NOT EXISTS (SELECT 1 FROM learning_events n WHERE n.previous=e.id) GROUP BY state").fetchall())
+
     def close(self):
         self.db.close()

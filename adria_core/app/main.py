@@ -33,6 +33,7 @@ from formulaires import AgentFormulaires
 from guardian import Guardian
 from strict_ingress import prepare_event
 from backup_runtime import BackupRuntime
+import omega_runtime as OM
 from habitudes import AgentHabitudes
 from maintenance import AgentMaintenance
 from analyse import AgentAnalyse, HEURES as HEURES_ANALYSE
@@ -67,7 +68,8 @@ API = "http://supervisor/core/api"
 WS = "ws://supervisor/core/websocket"
 OPTIONS = "/data/options.json"
 BASE = "/data/adria_core.db"
-VERSION = "0.22.5"
+VERSION = "0.23.0"
+BASE_OMEGA = "/data/adria_omega.db"  # 0.23.0 : journal F08 + budget du conseil, séparés de la mémoire
 
 
 def lire_options() -> dict:
@@ -164,7 +166,13 @@ class Core:
         self.guardian = Guardian(self.memoire, self.etat, self.registre)
         self.backup_runtime = BackupRuntime(BASE, self.registre,
                                             enabled=opts.get("omega_backup_enabled", False))
-        self.brain = BR.Brain(self, self.guardian)
+        # 0.23.0 : adaptateurs OMEGA (identité HA vérifiée, apprentissage, anticipation, conseil), éteints par défaut
+        try:
+            self.omega = OM.OmegaRuntime(self, opts, BASE_OMEGA)
+        except Exception:
+            LOG.exception("OMEGA indisponible : BRAIN continue sans adaptateurs")
+            self.omega = OM.OmegaRuntime(self, {}, BASE_OMEGA)
+        self.brain = BR.Brain(self, self.guardian, **self.omega.adaptateurs())
         self.strict_event_ingress = opts.get("omega_strict_event_ingress", False) is True
         self.voice_context = None  # optional trusted ingress; legacy path unchanged
         self.banc_en_cours = False
@@ -816,6 +824,18 @@ class Core:
         except Exception as e:
             LOG.warning("%s non publié : %s", entite, e)
 
+    async def publier_omega(self) -> None:
+        await self.publier_capteur(OM.CAPTEUR, self.omega.etat(
+            self.version, self.backup_runtime.enabled, self.strict_event_ingress))
+
+    async def apprentissage_omega(self, contexte, data: dict) -> dict:
+        res = await self.omega.apprentissage(contexte, data)
+        try:
+            await self.publier_omega()
+        except Exception:
+            pass
+        return res
+
     async def publier_evolution(self) -> None:
         await self.publier_capteur(EV.CAPTEUR, self.evolution.etat())
 
@@ -825,7 +845,7 @@ class Core:
         for f in (self.publier_etat, self.publier_etat_ia, self.publier_etat_formulaires, self.publier_suivis,
                   self.publier_budget, self.devoirs.publier, self.habitudes.publier, self.maintenance.publier,
                   self.analyse.publier, self.veille.publier, self.famille.publier, self.monde.publier, self.notifs.publier,
-                  self.publier_evolution):
+                  self.publier_evolution, self.publier_omega):
             try:
                 await f()
             except Exception as e:
@@ -922,11 +942,12 @@ class Core:
                                              "adria_core_analyse", "adria_core_veille",
                                              "adria_core_bilan", "adria_core_bilan_envoyer", "adria_core_famille",
                                              "adria_core_monde", "adria_core_brain", "adria_core_banc",
-                                             "adria_core_contradiction",
+                                             "adria_core_contradiction", OM.EVENEMENT,
                                              "call_service",
                                              "mobile_app_notification_action"), 1):
                         await ws.send_json({"id": i, "type": "subscribe_events", "event_type": evt})
                     LOG.info("Connecté à Home Assistant")
+                    asyncio.create_task(self.publier_omega())
                     attente = 5
                     if self.deja_connecte:  # HA a redémarré : ses capteurs « API » ont disparu
                         asyncio.create_task(self.publier_tout())
@@ -1017,7 +1038,12 @@ class Core:
                             asyncio.create_task(self.indexer_sens(forcer=True))
                         elif e["event_type"] == "adria_core_brain":
                             asyncio.create_task(self.repondre_evenement(
-                                "adria_core_brain_resultat", self.brain_voix(e.get("data", {}))))
+                                "adria_core_brain_resultat", self.omega.avec_identite(
+                                    e.get("context"), e.get("data", {}), self.brain_voix)))
+                        elif e["event_type"] == OM.EVENEMENT:
+                            asyncio.create_task(self.repondre_evenement(
+                                OM.EVENEMENT + "_resultat", self.apprentissage_omega(
+                                    e.get("context"), e.get("data", {}))))
                         elif e["event_type"] == "adria_core_contradiction":
                             asyncio.create_task(self.repondre_evenement(
                                 "adria_core_contradiction_resultat", self.contradiction(e.get("data", {}))))

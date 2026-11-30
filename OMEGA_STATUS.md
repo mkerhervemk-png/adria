@@ -31,3 +31,22 @@ Opt-in aiohttp REST application factory, no production listener. Bearer credenti
 
 ## Fusion 04-A
 Verified offline restore staging, trusted external manifest digest required, strict top-level allowlist. No live restore, scheduling or crash-atomic activation. 568 tests passed.
+
+## 0.23.0 — intégration réelle (reprise par Claude Code, 30/11/2026)
+Départ : `adria-core` 7015a1c (0.22.5 + G0.1), production observée 0.22.5 démarrée, identique à la base de l'archive.
+- Nouveau `app/omega_runtime.py` : identité vérifiée par `context.user_id` de HA (option privée `omega_identites`),
+  apprentissage F08 (événement `adria_core_apprentissage`, `/data/adria_omega.db`), anticipation F09 (échéances
+  réelles des suivis), conseil F10 (budget obligatoire, admin vérifié, `question_publique` explicite), capteur
+  `sensor.adria_core_omega` sans donnée privée. Tout éteint par défaut.
+- `main.py` : BRAIN reçoit les adaptateurs ; liaison d'identité par requête (ContextVar) ; nouvel événement.
+- `routeur.py` : chaînes de fond rapide/profond à durée historique complète (le budget global de 180/240 s
+  hérité empêchait d'atteindre Ollama).
+- `passe.py` : guide TV exclu de « Mon passé ».
+- `self_learning.py` : lectures `heads`, `counts`.
+- Tests : `tests/test_omega_runtime.py` (18) ; suite complète 661 réussis en local (Python 3.13) ; ajoutés à
+  l'étape de sécurité de la CI. Image Docker : construite par la CI (registre bloqué dans l'environnement de
+  développement).
+- Non fait, volontairement : API agents exposée (aucune écoute réseau), voix personnalisée (pas de canal
+  d'identité fiable), sauvegarde OMEGA planifiée (pas de rotation : disque), ingress strict, restauration live.
+- Prochaine étape : renseigner `omega_identites` (user_id HA de chaque adulte) puis activer progressivement
+  `omega_apprentissage`, `omega_anticipation`, et le conseil avec plafonds.
