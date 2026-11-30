@@ -35,7 +35,7 @@ HISTORIQUE_PASSE = [
     # lot H1 (habitudes) : Inster branchée / à la maison
     "binary_sensor.inster_ev_battery_plug", "device_tracker.inster_location",
 ]
-CALENDRIERS_EXCLUS = re.compile(r"vacances|ferie|holiday|guide[_ ]?tv|programme[_ ]?tv|tnt", re.I)  # 0.23.0 : guide TV (énorme, lent, pas un souvenir)
+CALENDRIERS_EXCLUS = re.compile(r"vacances|ferie|holiday|guide[_ ]?tv|programme[_ ]?tv|tnt|call[_ ]?log|journal[_ ]?(des[_ ]?)?appels", re.I)  # 0.23.2 : guide TV, journal d'appels de la box (pas des souvenirs)
 JOURS_AGENDA_DEPART = 400
 NOM_PAPIER = re.compile(r"^(\d{4}-\d{2}-\d{2})_(.+?)(?:_\d{1,2})?$")
 # Libellés lisibles des sources, pour que la réponse dise d'où vient l'information.
