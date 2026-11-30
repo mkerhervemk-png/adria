@@ -287,13 +287,30 @@ def test_passe_exclut_le_guide_tv():
         assert not passe.CALENDRIERS_EXCLUS.search(cal), cal
 
 
+def _bloc(lignes, nom):
+    """Clés de 1er niveau du bloc `nom:` de config.yaml -> (valeur, suivie d'une liste ?). Sans PyYAML
+    (absent de l'image de l'appli)."""
+    res, dedans = {}, False
+    for n, ligne in enumerate(lignes):
+        if not ligne.strip() or ligne.lstrip().startswith("#"):
+            continue
+        if not ligne.startswith(" "):
+            dedans = ligne.rstrip() == nom + ":"
+            continue
+        if dedans and ligne.startswith("  ") and not ligne.startswith("   "):
+            cle, _, val = ligne.strip().partition(":")
+            suite = next((x for x in lignes[n + 1:] if x.strip()), "")
+            res[cle] = (val.strip(), val.strip() == "" and suite.lstrip().startswith("-"))
+    return res
+
+
 def test_chaque_liste_du_schema_a_une_valeur_par_defaut():
     """Le Supervisor refuse de démarrer l'appli si une liste du schéma n'a pas de valeur (0.23.0)."""
-    import yaml
-    cfg = yaml.safe_load(open(os.path.join(APP, "..", "config.yaml"), encoding="utf-8"))
-    manquantes = [k for k, v in cfg["schema"].items() if isinstance(v, list) and k not in cfg["options"]]
+    lignes = open(os.path.join(APP, "..", "config.yaml"), encoding="utf-8").read().splitlines()
+    options, schema = _bloc(lignes, "options"), _bloc(lignes, "schema")
+    assert "omega_identites" in schema and schema["omega_identites"][1] and "heure_sync" in options
+    manquantes = [k for k, (_, liste) in schema.items() if liste and k not in options]
     assert manquantes == [], manquantes
-    # une valeur scalaire obligatoire (sans « ? ») doit aussi avoir sa valeur par défaut
-    obligatoires = [k for k, v in cfg["schema"].items() if isinstance(v, str) and not v.endswith("?")
-                    and k not in cfg["options"]]
+    obligatoires = [k for k, (v, liste) in schema.items() if v and not liste and not v.endswith("?")
+                    and k not in options]
     assert obligatoires == [], obligatoires
