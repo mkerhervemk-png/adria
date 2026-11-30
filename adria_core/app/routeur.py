@@ -16,6 +16,7 @@ appelé en direct, ce qui permet de l'arrêter vraiment au délai.
 """
 
 import asyncio
+from omega_router import Deadline, telemetry, quota_allows
 import re
 import time
 from collections import defaultdict, deque
@@ -28,6 +29,8 @@ ENTITES = {
     "gemini": "ai_task.google_ai_task_5",
     "gemini_lite": "ai_task.google_ai_task",
     "claude": "ai_task.claude_ai_task",
+    "openai": "ai_task.adria_openai",
+    "copilot": "ai_task.adria_copilot",
 }
 CHAINES = {
     "interactif": [("gemini", 12), ("gemini_lite", 8), ("claude", 15)],
@@ -145,12 +148,17 @@ class Routeur:
         if self.cc.ouvert(moteur):
             return "coupe-circuit"
         if moteur == "gemini":
-            n = int(float(await self.ha.etat("counter.avatar_gemini_calls_today") or 0))
+            n = await self.ha.etat("counter.avatar_gemini_calls_today")
             ko = await self.ha.etat("input_boolean.ia_gemini_ko") == "on"
-            if not force_gemini and (n >= 100 or ko):
+            if not force_gemini and (not quota_allows(n) or ko):
                 return "quota ou Gemini KO"
         if moteur == "claude" and await self.ha.etat("input_boolean.adria_claude_actif") != "on":
             return "Claude coupé"
+        if moteur in ("openai", "copilot"):
+            if await self.ha.etat(f"input_boolean.adria_{moteur}_actif") != "on":
+                return f"{moteur} coupé"
+            if await self.ha.etat(ENTITES[moteur]) in (None, "unknown", "unavailable"):
+                return f"{moteur} indisponible"
         if moteur == "ollama" and await self.ha.etat("input_boolean.adria_ollama_secours_actif") != "on":
             return "Ollama coupé"
         return None
@@ -172,25 +180,46 @@ class Routeur:
         except asyncio.TimeoutError:
             return "", False, f"trop lent (> {delai} s)"
         except Exception as e:  # erreur réseau, service absent…
+            if moteur in ("openai", "copilot"):
+                return "", False, "erreur fournisseur externe"
             return "", False, f"erreur : {str(e)[:80]}"
 
     async def demander(self, prompt: str, profondeur: str = "rapide", tache: str = "adria",
                        prompt_secours: str = "", force_gemini: bool = False,
-                       seulement: str = "") -> dict:
+                       seulement: str = "", *, local_uniquement: bool = False) -> dict:
         prof = profondeur if profondeur in CHAINES else "rapide"
-        chaine = CHAINES[prof]
+        chaine = list(CHAINES[prof])
+        if not local_uniquement:
+            for moteur in ("openai", "copilot"):
+                if seulement == moteur or not seulement:
+                    pos = next((i+1 for i, (m, _) in enumerate(chaine) if m == "claude"), len(chaine))
+                    if moteur == "copilot" and pos < len(chaine) and chaine[pos][0] == "openai":
+                        pos += 1
+                    chaine.insert(pos, (moteur, 15 if prof in ("brain", "interactif") else 60))
         if seulement:  # mode test : un seul moteur, délai le plus long prévu pour lui
-            delais = [d for m, d in sum(CHAINES.values(), []) if m == seulement]
+            delais = [60] if seulement in ("openai", "copilot") else [d for m, d in sum(CHAINES.values(), []) if m == seulement]
             chaine = [(seulement, max(delais))] if delais else []
         else:
             chaine = ordonner(chaine, self.surcharge.active(), prof)
+        # Explicit trusted caller policy: never fall back to cloud.
+        if local_uniquement:
+            chaine = [("ollama", 90)] if seulement in ("", "ollama") else []
+        # 0.23.0 : les chaînes de fond (rapide, profond) gardent leur durée historique complète, pour que le
+        # secours local (Ollama) reste atteignable ; seules les chaînes interactives ont un plafond court.
+        budget = Deadline(sum(d for _, d in chaine) + 5 if seulement or prof in ("rapide", "profond") else
+                          {"interactif": 25, "brain": 30}[prof])
         essais = []
         for moteur, delai in chaine:
+            if budget.remaining() <= 0:
+                break
             if moteur == "pause":  # nouvel essai Gemini seulement s'il a vraiment été appelé
                 if essais and essais[-1][0] == "gemini" and essais[-1][2]:
-                    await asyncio.sleep(delai)
+                    await asyncio.sleep(min(delai, budget.remaining()))
                 continue
-            raison = await self.autorise(moteur, force_gemini)
+            try:
+                raison = await budget.call(lambda: self.autorise(moteur, force_gemini), 5)
+            except Exception:
+                raison = "autorisation indisponible"
             if raison:
                 essais.append((moteur, raison, False))
                 continue
@@ -198,24 +227,27 @@ class Routeur:
             if moteur == "ollama":
                 base = prompt_secours.strip() or prompt
                 texte_prompt = base[:3000] + CONSIGNE_OLLAMA["interactif" if prof == "interactif" else "autre"]
+            if budget.remaining() <= 0:
+                break
             debut = time.monotonic()
-            rep, ok, raison = await self.essayer(moteur, texte_prompt, tache, delai)
+            rep, ok, raison = await self.essayer(moteur, texte_prompt, tache, min(delai, budget.remaining()))
             if (not ok and moteur.startswith("gemini") and self.erreur_surcharge(raison)
                     and time.monotonic() - debut < 3 and not seulement):
-                await asyncio.sleep(self.PAUSE_REESSAI)  # Google saturé : un seul nouvel essai
-                rep, ok, raison = await self.essayer(moteur, texte_prompt, tache, delai)
+                await asyncio.sleep(min(self.PAUSE_REESSAI, budget.remaining()))  # Google saturé : un seul nouvel essai
+                if budget.remaining() > 0:
+                    rep, ok, raison = await self.essayer(moteur, texte_prompt, tache, min(delai, budget.remaining()))
             if not ok and moteur == "gemini" and self.erreur_surcharge(raison):
                 if self.surcharge.noter():
                     raison += " -> Lite devant 30 min"
             duree = round(time.monotonic() - debut, 1)
-            await self.ha.noter(moteur, prof, ok, duree, raison)
+            await telemetry(lambda: self.ha.noter(moteur, prof, ok, duree, raison), budget)
             if ok:
                 self.cc.succes(moteur)
                 if moteur == "gemini":
                     await self.ha.incrementer("counter.avatar_gemini_calls_today")
                 if moteur == "claude":
                     await self.ha.incrementer("counter.adria_claude_calls_today")
-                await self.ha.statut(f"{moteur} OK ({prof}, {duree} s) [Core]")
+                await telemetry(lambda: self.ha.statut(f"{moteur} OK ({prof}, {duree} s) [Core]"), budget)
                 return {"ok": True, "data": rep.strip(), "moteur": moteur, "duree": duree}
             if moteur == "gemini" and prof == "interactif" and raison and raison.startswith("trop lent"):
                 await self.ha.incrementer("counter.adria_gemini_lent_semaine")
@@ -223,6 +255,6 @@ class Routeur:
                 raison += " -> coupé 15 min"
             essais.append((moteur, raison, True))
         resume = ", ".join(f"{m} : {r}" for m, r, _ in essais)
-        await self.ha.statut(f"CIRCUIT OUVERT {prof} [Core] — {resume}")
+        await telemetry(lambda: self.ha.statut(f"CIRCUIT OUVERT {prof} [Core] — {resume}"), budget)
         return {"ok": False, "data": REPLI if prof == "interactif" else "", "moteur": None,
                 "duree": None, "essais": resume}

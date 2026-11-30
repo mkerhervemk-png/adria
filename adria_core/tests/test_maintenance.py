@@ -123,3 +123,22 @@ def test_essai_et_interrupteur_off():
     r = asyncio.run(a.diagnostic())
     assert not r["notifie"] and not notifs(c)
     assert any(ch == "/states/sensor.adria_core_maintenance" for ch, _ in c.envois)
+
+
+def test_mesures_non_finies():
+    for v in ("inf", "-inf", "nan"):
+        assert MA._num(v) is None
+    points, _ = MA.diagnostiquer([e("sensor.x_battery", "-inf")])
+    assert not points
+
+def test_inventaire_vide_nefface_pas_reference():
+    import pytest
+    c = FauxCore(SAIN + [e("update.frigate", "on")])
+    a = MA.AgentMaintenance(c, "notify.mobile_app_x")
+    asyncio.run(a.diagnostic())
+    avant = c.memoire.meta("maintenance_cles")
+    c.etats = []
+    with pytest.raises(ValueError):
+        asyncio.run(a.diagnostic())
+    assert c.memoire.meta("maintenance_cles") == avant
+    assert len(notifs(c)) == 1

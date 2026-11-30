@@ -11,7 +11,9 @@
 """
 
 import json
+from omega_intelligence import update_diagnostics
 import logging
+import math
 import re
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -33,7 +35,8 @@ SEUIL_SANTE_IA = 70
 
 def _num(v) -> float | None:
     try:
-        return float(v)
+        n = float(v)
+        return n if math.isfinite(n) else None
     except (TypeError, ValueError):
         return None
 
@@ -187,7 +190,8 @@ class AgentMaintenance:
                                "points": d.get("points", []), "nouveaux": d.get("nouveaux", []),
                                "regles": d.get("regles", []), "indisponibles": d.get("indisponibles"),
                                "quand": d.get("quand"), "notifie": d.get("notifie", False),
-                               "essai": d.get("essai", False)}})
+                               "essai": d.get("essai", False),
+                               "omega_diagnostics": d.get("omega_diagnostics", [])}})
         except Exception as e:
             LOG.warning("Etat maintenance non publié : %s", e)
 
@@ -195,6 +199,10 @@ class AgentMaintenance:
         data = data or {}
         essai = str(data.get("essai")).lower() == "true"
         etats = await self.core.appel("GET", "/states")
+        if not isinstance(etats, list) or not etats or any(
+                not isinstance(e, dict) or not isinstance(e.get("entity_id"), str)
+                or not isinstance(e.get("state"), str) for e in etats):
+            raise ValueError("Inventaire HA incomplet ou invalide : reference conservee")
         core = {"derniere_purge": self.core.derniere_purge,
                 "derniere_consolidation": self.core.consolidation.resume(),
                 "stats_ia": self.core.memoire.stats_ia()}
@@ -219,6 +227,13 @@ class AgentMaintenance:
                     res["notifie"] = True
                 except Exception as e:
                     LOG.warning("Notification maintenance : %s", e)
+        if not essai:
+            try:
+                history, advice = update_diagnostics(self._lire("omega_diagnostic_history", []), res, datetime.now(FUSEAU))
+                self._ecrire("omega_diagnostic_history", history)
+                res["omega_diagnostics"] = advice
+            except Exception:
+                LOG.exception("OMEGA diagnostic consultatif")
         self.dernier = res
         await self.publier()
         LOG.info("Maintenance : %s, %d point(s), nouveaux %s, réglés %s",

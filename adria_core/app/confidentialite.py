@@ -46,13 +46,11 @@ def normaliser_profil(valeur) -> str | None:
 def profil_evenement(data: dict) -> str:
     """Profil d'une recherche reçue par l'événement adria_core_recherche.
 
-    - `profil` explicite et valide : utilisé ; invalide : traité comme « inconnu » (jamais adulte) ;
+    - `profil` explicite : utilisé seulement en absence de signal restrictif ; vide ou invalide : inconnu ;
     - `restreint: true` ou une exclusion de la mémoire personnelle (script HA actuel, qui ne distingue
       pas enfant et voix inconnue) : « inconnu », le plus strict ;
     - sinon : « adulte » (seul HA peut émettre cet événement sur son bus interne).
     """
-    if "profil" in data and data.get("profil") not in (None, ""):
-        return normaliser_profil(data.get("profil")) or INCONNU
     if str(data.get("restreint")).lower() == "true":
         return INCONNU
     exclues = data.get("exclure_sources") or []
@@ -60,7 +58,24 @@ def profil_evenement(data: dict) -> str:
         exclues = [exclues]
     if any(s in SIGNAL_RESTREINT for s in exclues):
         return INCONNU
+    if "profil" in data:
+        return normaliser_profil(data.get("profil")) or INCONNU
     return ADULTE
+
+
+def sources_configurees(opts: dict, cle: str):
+    """Absent/null: defaults historiques. Liste vide: refus explicite.
+
+    Le mode historique conserve les installations dont HA fournit [] par defaut.
+    """
+    valeur = opts.get(cle)
+    if valeur is None:
+        return None
+    if not isinstance(valeur, list) or any(not isinstance(v, str) or not v.strip() for v in valeur):
+        return []
+    if not valeur and opts.get("memoire_listes_strictes") is not True:
+        return None
+    return valeur
 
 
 class Politique:
@@ -69,8 +84,8 @@ class Politique:
     def __init__(self, memoire, sources_enfant: list[str] | None = None,
                  sources_inconnu: list[str] | None = None):
         self.memoire = memoire
-        self.autorisees = {ENFANT: tuple(sources_enfant) if sources_enfant else SOURCES_ENFANT,
-                           INCONNU: tuple(sources_inconnu) if sources_inconnu else SOURCES_INCONNU}
+        self.autorisees = {ENFANT: tuple(sources_enfant) if sources_enfant is not None else SOURCES_ENFANT,
+                           INCONNU: tuple(sources_inconnu) if sources_inconnu is not None else SOURCES_INCONNU}
 
     def verifier(self, profil) -> str:
         p = normaliser_profil(profil)

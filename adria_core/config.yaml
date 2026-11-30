@@ -1,5 +1,5 @@
 name: ADRIA Core
-version: "0.22.5"
+version: "0.23.0"
 slug: adria_core
 description: Cerveau d'ADRIA hors de HA — mémoire longue, routeur IA, carnet, purges, formulaires PDF, courriers et échéances, classement des papiers, abonnements, garanties, « sors-moi le papier », journal de famille, compétences apprises à la demande, « Mon passé », habitudes repérées, cerveau général, budget du foyer, menus et courses, aide aux devoirs, maintenance de la maison, recherche par le sens, procédures, journal erreur → correction, bus MCP (lecture seule, jetons par profil).
 arch:
@@ -16,6 +16,8 @@ map:
   - type: media
     read_only: false
 options:
+  omega_backup_enabled: false
+  omega_strict_event_ingress: false
   heure_sync: "03:30"
   listes:
     - todo.adria_journal
@@ -36,6 +38,7 @@ options:
     - input_select.quart_mael
     - input_boolean.mode_nuit
   mcp_jetons: []
+  memoire_listes_strictes: false
   memoire_sources_enfant: []
   memoire_sources_inconnu: []
   ollama_url: http://76e18fb5-ollama:11434
@@ -65,6 +68,20 @@ options:
     - prenom: Aelia
       responsable: false
 schema:
+  omega_backup_enabled: bool?
+  omega_strict_event_ingress: bool?
+  omega_identites:
+    - ha_user_id: str
+      nom: str
+      role: list(adulte|admin)
+  omega_apprentissage: bool?
+  omega_anticipation: bool?
+  omega_conseil: bool?
+  omega_conseil_fournisseurs:
+    - str?
+  omega_conseil_plafond_jour_centimes: int(1,100000)?
+  omega_conseil_plafond_mois_centimes: int(1,1000000)?
+  omega_conseil_cout_appel_centimes: int(1,1000)?
   sens_modele: str?
   sens_seuil: float(0.3,0.95)?
   mcp_jeton: password?
@@ -72,6 +89,7 @@ schema:
   mcp_jetons:
     - jeton: password
       profil: list(adulte|enfant|inconnu)
+  memoire_listes_strictes: bool?
   memoire_sources_enfant:
     - str?
   memoire_sources_inconnu:

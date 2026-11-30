@@ -388,7 +388,7 @@ def test_banc_executer_et_historique(tmp_path):
 
 def test_version_coherente():
     cfg = open(os.path.join(APP, "..", "config.yaml"), encoding="utf-8").read()
-    assert f'version: "{main.VERSION}"' in cfg and main.VERSION.startswith("0.22.")
+    assert f'version: "{main.VERSION}"' in cfg and tuple(int(x) for x in main.VERSION.split(".")) >= (0, 22, 0)
     assert open(os.path.join(APP, "..", "README.md"), encoding="utf-8").readline().find(f"v{main.VERSION}") >= 0
 
 

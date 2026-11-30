@@ -68,7 +68,9 @@ jobs:
           tests/test_ascension.py
           tests/test_v0221.py tests/test_v0221_rev2.py tests/test_v0221_rev3.py
           tests/test_v0221_rev4.py tests/test_v0221_rev5.py tests/test_v0221_rev6.py
-          tests/test_v0222.py tests/test_v0223.py tests/test_v0224.py tests/test_v0225.py"
+          tests/test_v0222.py tests/test_v0223.py tests/test_v0224.py tests/test_v0225.py
+          tests/test_omega_runtime.py tests/test_strict_ingress.py tests/test_hybrid_privacy.py
+          tests/test_verified_context.py tests/test_learning_context.py tests/test_council_budget.py"
       - name: Tous les tests + couverture
         run: >-
           docker run --rm -v "$PWD":/src -w /src adria-core-test sh -c

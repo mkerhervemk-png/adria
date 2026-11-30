@@ -416,3 +416,17 @@ def test_enfant_lit_les_archives_validees_le_17_11(tmp_path):
     c = CoreReel(m)
     assert {"archive/episode", "archive/journal_interieur"} <= sources(run(c.chercher_tout("cadeau", 10, profil=CF.ENFANT)))
     assert not sources(run(c.chercher_tout("cadeau", 10, profil=CF.INCONNU)))
+
+@pytest.mark.parametrize('data', [
+    {'profil': ''}, {'profil': None},
+    {'profil': 'adulte', 'restreint': True},
+    {'profil': 'adulte', 'exclure_sources': ['adria_memoire_perso']},
+])
+def test_omega_profil_restrictif(data):
+    assert CF.profil_evenement(data) == CF.INCONNU
+
+
+def test_omega_liste_blanche_vide(tmp_path):
+    p = CF.Politique(memoire_foyer(tmp_path), [], [])
+    assert not p.peut_lire(CF.ENFANT, 'menus')
+    assert not p.peut_lire(CF.INCONNU, 'menus')

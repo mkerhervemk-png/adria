@@ -1,4 +1,4 @@
-# ADRIA Core (v0.22.5)
+# ADRIA Core (v0.23.0)
 
 **Règle permanente : le Core n'efface jamais une ligne** (test automatique : aucun DELETE/DROP/TRUNCATE dans le code).
 
@@ -6,6 +6,48 @@ Cerveau d'ADRIA hors de Home Assistant : mémoire longue (SQLite + recherche par
 routeur IA, carnet de bord, purges des listes HA, consolidation de nuit, formulaires PDF, courriers et
 échéances, papiers, budget, menus, devoirs, maintenance, habitudes, procédures, journal erreur → correction
 et bus MCP en lecture seule.
+
+## Nouveau en 0.23.0 — OMEGA (intégration réelle, tout éteint par défaut)
+
+Aucune fonction historique retirée ; mémoire, souvenirs, habitudes, interrupteurs `input_boolean.adria_core_*`,
+Guardian, BRAIN et options existantes inchangés. Nouveaux fichiers `/data/adria_omega.db` (apprentissages et
+budget du conseil, séparés de la mémoire) ; aucune migration de `/data/adria_core.db`.
+
+- **Identité vérifiée** (`app/omega_runtime.py`) : seul `context.user_id`, posé par Home Assistant sur
+  l'événement, prouve une identité. Option privée `omega_identites` (liste `ha_user_id`, `nom`,
+  `role: adulte|admin`). Le contenu de l'événement (`qui`, `owner`, `profil`…) n'est jamais une preuve ;
+  la voix (Alexa) n'est jamais une identité. Une identité vérifiée ne relâche aucune restriction : BRAIN garde le
+  profil le plus strict (`qui` / `profil`).
+- **Apprentissage F08** (`omega_apprentissage: true`) : événement `adria_core_apprentissage`
+  {action: observer | hypothese | confirmer | revoquer | lister, sujet, contenu, preuve, id, req_id} →
+  `adria_core_apprentissage_resultat`. Réservé à une identité vérifiée, chacun ne voit et ne valide que les
+  siens ; sujets interdits refusés avant écriture ; ajout seul (une révocation est une nouvelle ligne). BRAIN
+  lit les apprentissages **confirmés** pour un adulte vérifié, hors voix, et la mission passe alors en
+  **local uniquement** (Ollama, jamais le cloud).
+- **Anticipation F09** (`omega_anticipation: true`) : demande « briefing / rappels / échéances / programme du
+  jour » à BRAIN → échéances réelles du Core (fins d'engagement, fins de garantie à 30 jours). Jamais de
+  notification ; heures de silence signalées.
+- **Conseil multi-IA F10** (`omega_conseil: true` + plafonds `omega_conseil_plafond_jour_centimes`,
+  `omega_conseil_plafond_mois_centimes`, coût `omega_conseil_cout_appel_centimes`, fournisseurs
+  `omega_conseil_fournisseurs`, défaut gemini + claude) : sans budget valide, le conseil reste éteint
+  (`conseil: budget_absent`). Seul un administrateur vérifié, avec une `question_publique` explicite dans
+  l'événement BRAIN, déclenche une consultation ; aucune donnée du foyer n'est envoyée ; avis marqués non
+  vérifiés, jamais d'action (`council_advisory`). Réservations jamais remboursées (prudence).
+- **Routeur** : OpenAI (`ai_task.adria_openai`, `input_boolean.adria_openai_actif`) et GitHub/Microsoft Copilot
+  (`ai_task.adria_copilot`, `input_boolean.adria_copilot_actif`) optionnels, sautés s'ils sont absents ou coupés.
+  Les chaînes de fond (rapide, profond) gardent leur durée historique complète : le secours Ollama reste
+  atteignable. Quota Gemini fermé en cas d'état illisible.
+- **Agenda / météo** : chaque agenda est lu séparément (un agenda en panne n'efface plus les autres).
+- **« Mon passé »** : le guide TV (`calendar.*tnt*`, `*guide_tv*`) n'est plus recopié (énorme et lent : cause
+  probable de l'erreur 500 de `calendar.get_events` observée en production les 28 et 29/11) ; l'erreur nomme
+  désormais l'agenda en panne, les autres agendas sont quand même recopiés.
+- **Capteur** `sensor.adria_core_omega` : états et comptes seulement (aucun nom, contenu ni identifiant).
+- Inchangé et volontairement **non exposé** : API universelle des agents (pas d'écoute réseau), voix
+  personnalisée (pas de canal d'identité fiable sans nouveau matériel), sauvegarde OMEGA
+  (`omega_backup_enabled`, éteinte : pas de rotation, utiliser les sauvegardes HA), ingress strict (éteint : il
+  couperait les usages historiques).
+- **Retour arrière** : options OMEGA à `false` (comportement 0.22.5) ; ou réinstaller 0.22.5 — elle ignore
+  `/data/adria_omega.db`, la base principale reste identique.
 
 ## Nouveau en 0.22.5 — BRAIN : Gemini Lite d'abord
 
