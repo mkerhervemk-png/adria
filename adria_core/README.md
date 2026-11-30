@@ -1,4 +1,4 @@
-# ADRIA Core (v0.23.0)
+# ADRIA Core (v0.23.1)
 
 **Règle permanente : le Core n'efface jamais une ligne** (test automatique : aucun DELETE/DROP/TRUNCATE dans le code).
 
@@ -6,6 +6,12 @@ Cerveau d'ADRIA hors de Home Assistant : mémoire longue (SQLite + recherche par
 routeur IA, carnet de bord, purges des listes HA, consolidation de nuit, formulaires PDF, courriers et
 échéances, papiers, budget, menus, devoirs, maintenance, habitudes, procédures, journal erreur → correction
 et bus MCP en lecture seule.
+
+## Nouveau en 0.23.1 — correctif de démarrage
+
+- La 0.23.0 ne démarrait pas sous le Supervisor (« Missing option 'omega_identites' ») : une liste du schéma
+  sans valeur par défaut est obligatoire pour HA. `omega_identites` et `omega_conseil_fournisseurs` ont
+  maintenant `[]` par défaut ; un test vérifie que chaque liste du schéma a sa valeur par défaut.
 
 ## Nouveau en 0.23.0 — OMEGA (intégration réelle, tout éteint par défaut)
 

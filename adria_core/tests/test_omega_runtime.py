@@ -285,3 +285,15 @@ def test_passe_exclut_le_guide_tv():
         assert passe.CALENDRIERS_EXCLUS.search(cal), cal
     for cal in ("calendar.famille_2", "calendar.anniversaires", "calendar.mael_adria"):
         assert not passe.CALENDRIERS_EXCLUS.search(cal), cal
+
+
+def test_chaque_liste_du_schema_a_une_valeur_par_defaut():
+    """Le Supervisor refuse de démarrer l'appli si une liste du schéma n'a pas de valeur (0.23.0)."""
+    import yaml
+    cfg = yaml.safe_load(open(os.path.join(APP, "..", "config.yaml"), encoding="utf-8"))
+    manquantes = [k for k, v in cfg["schema"].items() if isinstance(v, list) and k not in cfg["options"]]
+    assert manquantes == [], manquantes
+    # une valeur scalaire obligatoire (sans « ? ») doit aussi avoir sa valeur par défaut
+    obligatoires = [k for k, v in cfg["schema"].items() if isinstance(v, str) and not v.endswith("?")
+                    and k not in cfg["options"]]
+    assert obligatoires == [], obligatoires
