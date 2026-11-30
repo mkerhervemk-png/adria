@@ -281,9 +281,10 @@ def test_aucun_effacement_dans_omega():
 
 def test_passe_exclut_le_guide_tv():
     import passe
-    for cal in ("calendar.tnt_guide_tv", "calendar.guide_tv", "calendar.vacances_scolaires"):
+    for cal in ("calendar.tnt_guide_tv", "calendar.guide_tv", "calendar.vacances_scolaires",
+                "calendar.livebox_6_call_log", "calendar.journal_appels"):
         assert passe.CALENDRIERS_EXCLUS.search(cal), cal
-    for cal in ("calendar.famille_2", "calendar.anniversaires", "calendar.mael_adria"):
+    for cal in ("calendar.famille_2", "calendar.anniversaires", "calendar.mael_adria", "calendar.rappels"):
         assert not passe.CALENDRIERS_EXCLUS.search(cal), cal
 
 
