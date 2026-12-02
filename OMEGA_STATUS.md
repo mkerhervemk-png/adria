@@ -88,4 +88,10 @@ Départ `150a137` (0.25.1), puis fusion de `31ca756` (0.25.2, PR #20). Productio
 - Accord : panel OMEGA « Actions validées » et notification à boutons (`omega_actions_notifier`, compte admin seul).
 - Inventaire : `docs/raccordement_ha_026.md`. Aucun déclencheur HA de `adria_core_brain`.
 - Tests : 726 → 762 réussis en local (Python 3.13). Image Docker, CI GitHub et Supervisor réel non exercés.
-- Prochaine étape : CI GitHub sur la branche, puis pilote sous un Supervisor distinct avec une lampe non sensible.
+- CI GitHub `adria-core-tests` verte sur `6094d33` (exécution manuelle, construction de l'image comprise).
+- Scripts HA installés le 2 décembre 2026 sur autorisation de Mael : `script.adria_brain_voix` et `script.adria_action_validee`
+  (modèles de `docs/raccordement_ha_026.md`). Ils restent sans effet sous 0.23.2 (aucun abonné aux événements).
+- Pilote non lancé. Lecture de l'appli en production : 0.23.2, `omega_identites` ne contient aucun compte `admin`, donc
+  aucun accord ne serait possible. Il faut aussi fusionner la PR #21 vers `adria-core`, une sauvegarde vérifiée et
+  l'accord explicite de Mael sur la version et le périmètre. Aucun outil MCP ne modifie les options de l'appli.
+- Prochaine étape : accord de Mael (fusion, installation, lampe, Echo), puis ajout de son compte `admin` dans les options.
