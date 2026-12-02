@@ -1,4 +1,4 @@
-# ADRIA Core (v0.25.1)
+# ADRIA Core (v0.25.2)
 
 **Règle permanente : le Core n'efface jamais une ligne** (test automatique : aucun DELETE/DROP/TRUNCATE dans le code).
 
@@ -6,6 +6,13 @@ Cerveau d'ADRIA hors de Home Assistant : mémoire longue (SQLite + recherche par
 routeur IA, carnet de bord, purges des listes HA, consolidation de nuit, formulaires PDF, courriers et
 échéances, papiers, budget, menus, devoirs, maintenance, habitudes, procédures, journal erreur → correction
 et bus MCP en lecture seule.
+
+## Nouveau en 0.25.2 — chemins personnalisés et CI
+
+- La capture hors ligne lit `options.json`. Si `archive_dossier` désigne un dossier autre que les quatre
+  dossiers ADRIA de `/media`, elle refuse tant que ce dossier n'est pas sauvegardé à part et déclaré avec
+  `--uncovered-path`. Auparavant il manquait au paquet sans aucun signal.
+- La CI monte le dépôt entier : un test d'intégration lit `tools/` à la racine.
 
 ## Nouveau en 0.25.1 — répétition hors ligne des sauvegardes ADRIA
 

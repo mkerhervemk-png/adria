@@ -29,7 +29,7 @@ def test_candidate_reopens_a_historical_database_without_losing_rows(tmp_path, m
     monkeypatch.setattr(main, "lire_options", lambda: {})
     core = main.Core()
     try:
-        assert core.version == "0.25.1"
+        assert core.version == "0.25.2"
         assert compare(fixture, copy)["preserved"]
         assert not core.omega_prive and not core.backup_runtime.enabled
         assert not (tmp_path / "adria_omega.db").exists()

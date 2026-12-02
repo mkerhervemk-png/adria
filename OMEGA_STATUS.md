@@ -64,9 +64,11 @@ Reprise depuis l’archive cumulative 0.25.0 dont l’empreinte a été vérifi�
 - `app/omega_ingress.py` conserve les quarts qui débordent sur la fenêtre d’agenda et trie les répétitions d’heure en UTC. Les tests exercent également la lecture du quart pendant une panne d’agenda.
 - Les résultats et les contrôles de mise en service sont dans [la note 0.25.1](OMEGA_0251_RELEASE.md). Dernière lecture de la production le 2 décembre 2026 : 0.23.2. La prochaine étape est un pilote sur un Supervisor distinct et une répétition avec une vraie copie isolée.
 
-### Audit Claude du 2 décembre 2026 (copie isolée, non déployée)
+## OMEGA 0.25.2 — candidat corrigé après audit Claude du 2 décembre 2026 (non déployé)
 
 - Correctif : `resilience_gate.py` et `resilience_cli.py` lisent `options.json`. Si `archive_dossier` sort des quatre dossiers ADRIA, la capture est refusée jusqu’à ce que le dossier soit déclaré avec `--uncovered-path`. Avant ce correctif, il manquait au paquet sans aucun signal (`media_missing: []`). Tests ajoutés à `tests/test_resilience_gate.py`.
 - Tests réellement exécutés : 726 sur Python 3.13 (hôte) et 726 dans l’image amd64 (Alpine 3.24, Python 3.14). Banc Ingress simulé : 33/33. Retour arrière 0.23.2 → 0.25.1 → 0.23.2 sur les mêmes volumes, avec données synthétiques.
 - CI : la première exécution sur la branche a échoué à « Tous les tests ». `tests/test_omega_operability.py` importe `tools/agent_workbench.py`, à la racine du dépôt, alors que la CI ne montait que `adria_core/`. Le workflow monte désormais le dépôt entier (nom du contrôle `adria-core-tests` inchangé, aucun test retiré).
 - Limites : construction `docker build` sur `ghcr.io/home-assistant/amd64-base` impossible depuis l’environnement d’audit (registre bloqué). Ni vrai Supervisor ni CI GitHub n’ont été exercés. Aucune mesure n’a été faite sur le matériel cible avec Frigate.
+- CI GitHub `adria-core-tests` verte sur la branche (construction de l’image sur `amd64-base`, 375 tests de sécurité, 726 tests, couverture 84 %). Version portée à 0.25.2 pour distinguer le candidat corrigé de l’archive 0.25.1.
+- Prochaine étape : pilote sur un Supervisor distinct, répétition sur une vraie copie de la maison, mesure avec Frigate, puis autorisation explicite du propriétaire pour 0.25.2.

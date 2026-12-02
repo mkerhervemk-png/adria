@@ -1,5 +1,10 @@
 # Journal des modifications OMEGA
 
+## 0.25.2
+
+- Capture hors ligne : refus si `archive_dossier` sort des quatre dossiers ADRIA de `/media` sans être déclaré par `--uncovered-path` ; la sortie indique `options_checked` et `uncovered_custom_paths`.
+- CI : le conteneur de test monte le dépôt entier (`tools/agent_workbench.py` requis par un test d'intégration). Aucun test retiré, nom du contrôle inchangé.
+
 ## 0.25.1
 
 - Capture et répétition coordonnées des bases et des quatre dossiers ADRIA autorisés de `/media`, inventaire vérifié inclus. Le format historique reste lisible.
