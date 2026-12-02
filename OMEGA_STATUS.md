@@ -94,4 +94,8 @@ Départ `150a137` (0.25.1), puis fusion de `31ca756` (0.25.2, PR #20). Productio
 - Pilote non lancé. Lecture de l'appli en production : 0.23.2, `omega_identites` ne contient aucun compte `admin`, donc
   aucun accord ne serait possible. Il faut aussi fusionner la PR #21 vers `adria-core`, une sauvegarde vérifiée et
   l'accord explicite de Mael sur la version et le périmètre. Aucun outil MCP ne modifie les options de l'appli.
-- Prochaine étape : accord de Mael (fusion, installation, lampe, Echo), puis ajout de son compte `admin` dans les options.
+- 2 décembre 2026, 19h08 : sauvegarde partielle de l'appli en 0.23.2 (`96c531c6`), vérifiée dans la liste. Fusion de la PR #21
+  refusée par la règle de `adria-core` : le contrôle `adria-core-tests` doit venir d'un événement `pull_request`, et les
+  poussées de la session n'en déclenchent pas (l'exécution manuelle verte sur `fb603ab` ne compte pas). Aucun contournement.
+- Prochaine étape : Mael déclenche le contrôle de la PR depuis GitHub, fusionne, met à jour l'appli, ajoute son compte `admin`
+  et les options du pilote ; puis essais.
