@@ -82,5 +82,8 @@ Départ `150a137` (0.25.1). Production lue : 0.23.2, saine. Détail et activatio
 - Étape 6 : voix raccordée à `VoiceGateway`. Enveloppe HA de confiance, appareils autorisés, voix toujours inconnue.
   Éteinte par défaut.
 - Vie privée : `sensor.adria_core.dernier_carnet` réduit à l'état. Le contenu se lit dans le panel OMEGA admin.
-- Tests : 726 → 755 réussis en local (Python 3.13). Image Docker, CI GitHub et Supervisor réel non exercés.
+- Banc : O5 reçoit la vue du foyer d'office (Guardian). O2/R2 déjà couverts depuis 0.22.4. Rejeu au pire cas : 3/3.
+- Accord : panel OMEGA « Actions validées » et notification à boutons (`omega_actions_notifier`, compte admin seul).
+- Inventaire : `docs/raccordement_ha_026.md`. Aucun déclencheur HA de `adria_core_brain`.
+- Tests : 726 → 762 réussis en local (Python 3.13). Image Docker, CI GitHub et Supervisor réel non exercés.
 - Prochaine étape : CI GitHub sur la branche, puis pilote sous un Supervisor distinct avec une lampe non sensible.

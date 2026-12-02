@@ -929,6 +929,12 @@ class Core:
         await self.publier_omega()
         return res
 
+    async def action_notification(self, contexte, data: dict) -> None:
+        res = await self.actions.recevoir_notification(contexte, data)
+        if res is not None:
+            await self.repondre_evenement(AG.EVENEMENT + "_resultat", asyncio.sleep(0, res))
+            await self.publier_omega()
+
     async def brain_voix(self, data: dict) -> dict:
         data = prepare_event(data, strict=self.strict_event_ingress)
         if data is None:
@@ -1067,6 +1073,9 @@ class Core:
                         elif e["event_type"] == "adria_core_habitudes":
                             asyncio.create_task(self.habitudes_dimanche(e.get("data", {})))
                         elif e["event_type"] == "mobile_app_notification_action":
+                            if self.actions is not None and str((e.get("data") or {}).get("action") or "").startswith(
+                                    "ADRIA_ACTION_"):
+                                asyncio.create_task(self.action_notification(e.get("context"), e.get("data", {})))
                             self.habitudes.recevoir_action(e.get("data", {}))
                             self.formulaires.recevoir_action(e.get("data", {}))
                             self.courriers.recevoir_action(e.get("data", {}))

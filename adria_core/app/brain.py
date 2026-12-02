@@ -71,6 +71,9 @@ COMMANDE = re.compile(r"^\s*(peux tu |tu peux |pourrais tu )?(desarm|arme|coupe|
 # v0.22.4 : questions sur l'état technique du Core -> etat_core consulté d'office (sans IA), avant le modèle
 TECHNIQUE = re.compile(r"\b(version|adria core|le core|ton core|erreurs? ouvertes?|journal des erreurs|moteurs?( d)? ia|"
                        r"routeur|recherche par le sens|indexation|ta memoire|tes moteurs|ton etat|tu vas bien)\b")
+# 0.26.0 : questions de présence -> vue du foyer lue d'office (0 IA ; le Guardian décide selon le profil)
+PRESENCE = re.compile(r"\b(qui est (a la maison|la|present|rentre|parti)|qui (sont|est) (a la maison|la)|"
+                      r"ou (est|sont) (tout le monde|les enfants|la famille)|(est|sont) (a la maison|rentres?))\b")
 SANS_ARGUMENT = ("etat_core", "carnet_dernier", "habitudes", "vue_foyer")  # même résultat à chaque appel
 NE_SAIS_PAS = ("Je n'ai trouvé aucune trace fiable de cela dans ma mémoire ni dans la maison. "
                "Je préfère te le dire plutôt que d'inventer.")
@@ -395,6 +398,16 @@ class Brain:
                 except Exception as e:
                     LOG.warning("BRAIN etat_core : %s", str(e)[:120])
             etape("etat_core_d_office", t_core, autorise=d.autorise)
+        if PRESENCE.search(CF._plat(q)):
+            t_foyer = time.monotonic()
+            d = await self.guardian.decider("vue_foyer", profil, {}, mission)
+            if d.autorise:
+                try:
+                    self._observer(obs, "vue_foyer", await self.outil("vue_foyer", {}, profil, q, banc), numero)
+                    res["outils"].append("vue_foyer")
+                except Exception as e:
+                    LOG.warning("BRAIN vue_foyer : %s", str(e)[:120])
+            etape("vue_foyer_d_office", t_foyer, autorise=d.autorise)
         permis = [n for n in OUTILS if profil in GD.REGISTRE[n]["profils"]]
         catalogue = "\n".join(f"- {n} : {OUTILS[n][0]} args {OUTILS[n][1]}" for n in permis)
         jj = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]

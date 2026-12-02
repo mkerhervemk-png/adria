@@ -93,6 +93,7 @@ schema:
   omega_actions: bool?
   omega_actions_entites:
     - str?
+  omega_actions_notifier: str?
   omega_voix: bool?
   omega_voix_appareils:
     - str?

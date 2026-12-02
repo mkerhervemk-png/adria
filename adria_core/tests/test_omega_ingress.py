@@ -333,3 +333,36 @@ def test_carnet_lisible_seulement_par_l_admin_verifie(tmp_path):
             response = await client.post("/omega/carnet", headers=headers(), json={})
             assert response.status == 403 and (await response.json())["refus"] == "arret_urgence"
     asyncio.run(run())
+
+
+def test_actions_depuis_le_panel(tmp_path):
+    """0.26.0 : l'adulte propose, seul l'admin accorde ; les champs en trop sont ignorés."""
+    import action_gateway as AG
+
+    async def run():
+        core, _, app = setup(tmp_path)
+        core.etats.update({"light.essai": "off", GD.ARRET_URGENCE: "off"})
+        services = []
+
+        async def appel(methode, chemin, donnees=None, delai=60):
+            services.append(chemin)
+            if chemin == "/services/light/turn_on":
+                core.etats["light.essai"] = "on"
+            return {}
+        core.appel = appel
+        core.actions = AG.ActionGateway(core, core.guardian, core.omega.identites, str(tmp_path / "a.db"),
+                                        {"omega_actions": True, "omega_actions_entites": ["light.essai"]})
+        async with TestClient(TestServer(app)) as client:
+            async def post(uid, **data):
+                return await (await client.post("/omega/action", headers=headers(uid), json=data)).json()
+            p = await post(ADULTE_UID, operation="proposer", domaine="light", service="turn_on",
+                           entite="light.essai", id="x", empreinte="y", brightness=255)
+            assert p["ok"], p
+            assert (await post(ADULTE_UID, operation="approuver", id=p["id"],
+                               empreinte=p["empreinte"]))["refus"] == "accord_reserve_admin"
+            r = await post(ADMIN_UID, operation="approuver", id=p["id"], empreinte=p["empreinte"])
+            assert r["ok"] and services == ["/services/light/turn_on"]
+            assert (await post(ADMIN_UID, operation="executer"))["refus"] == "operation_inconnue"
+            assert (await client.post("/omega/action", headers={UID_HEADER: ADMIN_UID},
+                                      json={"operation": "lister"})).status == 403
+    asyncio.run(run())

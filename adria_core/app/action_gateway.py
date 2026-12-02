@@ -52,6 +52,9 @@ PILOTE = ("light", "switch", "fan", "input_boolean")
 INVERSE = {"turn_on": "turn_off", "turn_off": "turn_on"}
 ATTENDU = {"turn_on": "on", "turn_off": "off"}
 SERVICE_POUR = {"on": "turn_on", "off": "turn_off"}
+# Boutons de notification : le contexte HA du clic (compte du téléphone) prouve l'identité, jamais le texte.
+BOUTON_OK, BOUTON_NON = "ADRIA_ACTION_OK", "ADRIA_ACTION_NON"
+BOUTON = re.compile(r"^(ADRIA_ACTION_OK|ADRIA_ACTION_NON)\|([0-9a-f]{16})\|([0-9a-f]{64})$")
 
 SCHEMA = (
     "CREATE TABLE IF NOT EXISTS action_proposition ("
@@ -91,6 +94,9 @@ class ActionGateway:
         self.pause = pause
         self.essais = max(1, int(essais_verification))
         self.actif = opts.get("omega_actions") is True
+        notifier = opts.get("omega_actions_notifier")
+        self.notifier = notifier if isinstance(notifier, str) and re.fullmatch(
+            r"notify\.mobile_app_[a-z0-9_]+", notifier) else None
         brut = opts.get("omega_actions_entites") or []
         self.entites = frozenset(
             e.strip().lower() for e in (brut if isinstance(brut, list) else [])[:MAX_ENTITES]
@@ -201,6 +207,7 @@ class ActionGateway:
             (pid, self._iso(maintenant), self._iso(maintenant + PROPOSITION_TTL), nom, domaine, service, entite,
              h, avant))
         self._journal(pid, "proposee", nom, f"{domaine}.{service} {entite}")
+        await self._notifier(pid, h, domaine, service, entite, nom)
         return {"ok": True, "id": pid, "empreinte": h, "expire": self._iso(maintenant + PROPOSITION_TTL),
                 "action": {"domaine": domaine, "service": service, "entite": entite, "etat_avant": avant}}
 
@@ -261,6 +268,29 @@ class ActionGateway:
             return clore("ecart", apres, incident=True, detail=f"attendu {ATTENDU[service]}",
                          refus="resultat_non_verifie")
         return clore("executee", apres, retour_possible_jusqua=self._iso(self.horloge() + RETOUR_TTL))
+
+    async def _notifier(self, pid, h, domaine, service, entite, auteur) -> None:
+        """Notification à boutons vers le téléphone de l'admin (option). Un échec n'annule pas la proposition."""
+        if self.notifier is None:
+            return
+        verbe = "allumer" if service == "turn_on" else "éteindre"
+        try:
+            await self.core.appel("POST", "/services/notify/" + self.notifier.split(".", 1)[1], {
+                "title": "ADRIA — accord demandé",
+                "message": f"{auteur} propose de {verbe} {entite}. Valable 5 min, une seule fois.",
+                "data": {"tag": "adria_action_" + pid, "channel": "ADRIA actions", "actions": [
+                    {"action": f"{BOUTON_OK}|{pid}|{h}", "title": "Accorder"},
+                    {"action": f"{BOUTON_NON}|{pid}|{h}", "title": "Refuser"}]}})
+        except Exception as e:
+            LOG.warning("Passerelle d'action : notification non envoyée (%s)", type(e).__name__)
+
+    async def recevoir_notification(self, contexte, data) -> dict | None:
+        """Clic sur un bouton de notification. None si l'action ne concerne pas la passerelle."""
+        m = BOUTON.match(str((data or {}).get("action") or "")) if isinstance(data, dict) else None
+        if m is None:
+            return None
+        operation = "approuver" if m.group(1) == BOUTON_OK else "refuser"
+        return await self.traiter(contexte, {"operation": operation, "id": m.group(2), "empreinte": m.group(3)})
 
     def refuser(self, ident, data: dict) -> dict:
         nom, role = ident

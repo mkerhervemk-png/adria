@@ -56,6 +56,22 @@ ADMIN_PANEL = """
 PANEL = """
 <h2>Préparer ma journée</h2>
 <form id="briefing"><button>Afficher mon briefing</button></form>
+<h2>Actions validées</h2>
+<form id="action">
+  <label>Opération <select name="operation">
+    <option value="lister">Lister</option><option value="proposer">Proposer</option>
+    <option value="approuver">Accorder (admin)</option><option value="refuser">Refuser</option>
+    <option value="annuler">Retour arrière (admin)</option>
+  </select></label><br>
+  <label>Domaine <select name="domaine"><option>light</option><option>switch</option><option>fan</option>
+    <option>input_boolean</option></select></label>
+  <label>Service <select name="service"><option value="turn_on">allumer</option>
+    <option value="turn_off">éteindre</option></select></label><br>
+  <label>Entité <input name="entite" maxlength="120"></label><br>
+  <label>Identifiant <input name="id" maxlength="16"></label>
+  <label>Empreinte <input name="empreinte" maxlength="64"></label><br>
+  <button>Envoyer</button>
+</form>
 <h2>Apprentissages personnels</h2>
 <form id="apprentissage">
   <label>Action <select name="action">
@@ -111,7 +127,7 @@ class OmegaIngress:
     def routes(self):
         return [
             web.get("/omega", self.panel),
-            web.post("/omega/{operation:brain|briefing|apprentissage|conseil|diagnostic|carnet}", self.post),
+            web.post("/omega/{operation:brain|briefing|apprentissage|conseil|diagnostic|carnet|action}", self.post),
         ]
 
     def _identity(self, request):
@@ -167,6 +183,8 @@ class OmegaIngress:
             return self._response(await self._council(context, data))
         if operation == "diagnostic":
             return self._response(await self._diagnostic())
+        if operation == "action":
+            return self._response(await self._action(context, data))
         if operation == "carnet":
             if await self.core.guardian.arret_urgence():
                 return self._response({"ok": False, "refus": "arret_urgence"}, 403)
@@ -175,6 +193,24 @@ class OmegaIngress:
             return self._response({"ok": bool(carnet), **{k: carnet.get(k) for k in
                                    ("quand", "carnet", "reflexion", "presences", "moteur")}})
         return await self._brain(context, data)
+
+    CHAMPS_ACTION = {"proposer": ("domaine", "service", "entite"), "approuver": ("id", "empreinte"),
+                     "refuser": ("id",), "annuler": ("id",), "lister": ()}
+
+    async def _action(self, context, data):
+        """0.26.0 : passerelle d'action. Identité = en-tête Ingress du Supervisor, rôle vérifié par la passerelle."""
+        actions = getattr(self.core, "actions", None)
+        if actions is None:
+            return {"ok": False, "refus": "passerelle_indisponible"}
+        operation = str(data.get("operation") or "")
+        if operation not in self.CHAMPS_ACTION:
+            return {"ok": False, "refus": "operation_inconnue"}
+        propre = {"operation": operation, **{k: str(data.get(k) or "").strip() for k in self.CHAMPS_ACTION[operation]}}
+        res = await actions.traiter(context, propre)
+        publier = getattr(self.core, "publier_omega", None)
+        if callable(publier):
+            await publier()
+        return res
 
     async def _brain(self, context, data):
         question = data.get("question")

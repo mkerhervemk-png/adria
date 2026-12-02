@@ -59,6 +59,7 @@ class Maison:
 
 def passerelle(tmp_path, maison=None, horloge=None, **opts):
     maison = maison or Maison()
+    tmp_path.mkdir(parents=True, exist_ok=True)
     memoire = type("M", (), {"db": sqlite3.connect(":memory:")})()
     gd = GD.Guardian(memoire, maison.etat)
     options = {"omega_actions": True, "omega_actions_entites": [LAMPE, "light.cuisine_test"], **opts}
@@ -269,3 +270,42 @@ def test_capteur_public_sans_entite_ni_personne(tmp_path):
 def test_operation_inconnue(tmp_path):
     gw, _, _ = passerelle(tmp_path)
     assert run(gw.traiter(ctx(ADMIN), {"operation": "executer_directement"}))["refus"] == "operation_inconnue"
+
+
+# ------------------------------------------------------------------ notification à boutons
+def test_notification_a_boutons_vers_l_admin(tmp_path):
+    gw, maison, _ = passerelle(tmp_path, omega_actions_notifier="notify.mobile_app_telephone_admin_test")
+    p = proposer(gw)
+    envoi = [a for a in maison.appels if a[1].startswith("/services/notify/")]
+    assert envoi and envoi[0][1] == "/services/notify/mobile_app_telephone_admin_test"
+    boutons = [b["action"] for b in envoi[0][2]["data"]["actions"]]
+    assert boutons == [f"ADRIA_ACTION_OK|{p['id']}|{p['empreinte']}", f"ADRIA_ACTION_NON|{p['id']}|{p['empreinte']}"]
+    # clic depuis un autre compte (enfant, adulte, inconnu) : refusé ; le texte du bouton ne prouve rien
+    for uid in (ADULTE, AUTRE, None):
+        r = run(gw.recevoir_notification(ctx(uid), {"action": boutons[0]}))
+        assert not r["ok"]
+    assert [a for a in maison.appels if "light" in a[1]] == []
+    r = run(gw.recevoir_notification(ctx(ADMIN), {"action": boutons[0]}))
+    assert r["ok"] and r["statut"] == "executee"
+    assert run(gw.recevoir_notification(ctx(ADMIN), {"action": boutons[0]}))["refus"] == "deja_utilisee"
+    assert run(gw.recevoir_notification(ctx(ADMIN), {"action": "AUTRE_ACTION"})) is None
+
+
+def test_notification_refus_et_bouton_falsifie(tmp_path):
+    gw, maison, _ = passerelle(tmp_path, omega_actions_notifier="notify.mobile_app_telephone_admin_test")
+    p = proposer(gw)
+    faux = f"ADRIA_ACTION_OK|{p['id']}|{'0' * 64}"
+    assert run(gw.recevoir_notification(ctx(ADMIN), {"action": faux}))["refus"] == "empreinte_differente"
+    non = f"ADRIA_ACTION_NON|{p['id']}|{p['empreinte']}"
+    assert run(gw.recevoir_notification(ctx(ADMIN), {"action": non}))["statut"] == "refusee"
+    assert [a for a in maison.appels if "light" in a[1]] == []
+
+
+def test_notifier_filtre_et_panne_sans_effet(tmp_path):
+    for valeur in ("light.salon", "notify.notify", "notify.mobile_app_X", 3):
+        gw, _, _ = passerelle(tmp_path / str(len(str(valeur))), omega_actions_notifier=valeur)
+        assert gw.notifier is None
+    gw, maison, _ = passerelle(tmp_path, omega_actions_notifier="notify.mobile_app_t")
+    maison.panne = True
+    p = proposer(gw)  # la notification échoue : la proposition existe quand même
+    assert p["ok"]

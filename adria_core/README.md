@@ -30,6 +30,11 @@ et bus MCP en lecture seule.
   (`ok`, `quand`, `moteur`, `essai`). Le texte se lit dans le panel OMEGA (« Carnet du soir »), réservé à
   l'administrateur vérifié et bloqué pendant l'arrêt d'urgence. Lecture de la maison le 02/12 : aucune
   automatisation, aucun script ni tableau de bord enregistré n'utilisait cet attribut.
+- **Accord depuis le panel OMEGA** (section « Actions validées ») ou par **notification à boutons** vers le
+  téléphone de l'administrateur (`omega_actions_notifier: notify.mobile_app_<appareil>`). Le clic n'est
+  accepté que depuis le compte HA de l'admin.
+- **Banc O5** : « qui est à la maison » lit d'office la vue du foyer, si le Guardian l'autorise (adulte seulement).
+- Raccordement côté maison, inventaire et recette : [docs/raccordement_ha_026.md](../docs/raccordement_ha_026.md).
 - `sensor.adria_core_omega` ajoute `voix_raccordee` et `actions` (comptes par statut, nombre d'entités
   pilotes, incidents, suspension). Aucun nom d'entité ni de personne n'y figure.
 
