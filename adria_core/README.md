@@ -38,6 +38,13 @@ et bus MCP en lecture seule.
 - `sensor.adria_core_omega` ajoute `voix_raccordee` et `actions` (comptes par statut, nombre d'entités
   pilotes, incidents, suspension). Aucun nom d'entité ni de personne n'y figure.
 
+## Nouveau en 0.25.2 — chemins personnalisés et CI
+
+- La capture hors ligne lit `options.json`. Si `archive_dossier` désigne un dossier autre que les quatre
+  dossiers ADRIA de `/media`, elle refuse tant que ce dossier n'est pas sauvegardé à part et déclaré avec
+  `--uncovered-path`. Auparavant il manquait au paquet sans aucun signal.
+- La CI monte le dépôt entier : un test d'intégration lit `tools/` à la racine.
+
 ## Nouveau en 0.25.1 — répétition hors ligne des sauvegardes ADRIA
 
 L'outil `resilience_cli.py` peut réunir les bases SQLite et les quatre dossiers ADRIA

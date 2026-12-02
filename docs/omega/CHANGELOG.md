@@ -1,5 +1,18 @@
 # Journal des modifications OMEGA
 
+## 0.26.0
+
+- Passerelle d'action validée (`omega_actions`, éteinte par défaut) : proposition par une personne vérifiée, accord d'un admin vérifié lié à l'empreinte, usage unique, 5 min, Guardian avant exécution, résultat vérifié, retour arrière unique (1 h), suspension après 2 incidents en 7 jours. Accord par événement, panel OMEGA ou notification à boutons (`omega_actions_notifier`).
+- Voix raccordée (`omega_voix`, éteinte par défaut) : enveloppe HA de confiance, appareils autorisés, anti-rejeu, heures de silence ; une voix reste « inconnue ».
+- `sensor.adria_core.dernier_carnet` réduit à l'état ; le texte se lit dans le panel OMEGA admin.
+- BRAIN : vue du foyer lue d'office pour les questions de présence (banc O5), sous contrôle du Guardian.
+- Guide de raccordement et inventaire : `docs/raccordement_ha_026.md`.
+
+## 0.25.2
+
+- Capture hors ligne : refus si `archive_dossier` sort des quatre dossiers ADRIA de `/media` sans être déclaré par `--uncovered-path` ; la sortie indique `options_checked` et `uncovered_custom_paths`.
+- CI : le conteneur de test monte le dépôt entier (`tools/agent_workbench.py` requis par un test d'intégration). Aucun test retiré, nom du contrôle inchangé.
+
 ## 0.25.1
 
 - Capture et répétition coordonnées des bases et des quatre dossiers ADRIA autorisés de `/media`, inventaire vérifié inclus. Le format historique reste lisible.
