@@ -61,7 +61,7 @@ jobs:
       # échouer pytest (code 4) : la liste ne peut pas maigrir en silence.
       - name: Tests de sécurité (P1, bloquants) — confidentialité, purge, Guardian, BRAIN, ancrage
         run: >-
-          docker run --rm -v "$PWD":/src -w /src adria-core-test sh -c
+          docker run --rm -v "$GITHUB_WORKSPACE":/repo -w /repo/adria_core adria-core-test sh -c
           "apk add --no-cache py3-pytest py3-pytest-cov >/dev/null &&
           python3 -m pytest -q -p no:cacheprovider
           tests/test_securite_v0212.py tests/test_purge_garde.py tests/test_consolidation.py
@@ -70,10 +70,14 @@ jobs:
           tests/test_v0221_rev4.py tests/test_v0221_rev5.py tests/test_v0221_rev6.py
           tests/test_v0222.py tests/test_v0223.py tests/test_v0224.py tests/test_v0225.py
           tests/test_omega_runtime.py tests/test_strict_ingress.py tests/test_hybrid_privacy.py
-          tests/test_verified_context.py tests/test_learning_context.py tests/test_council_budget.py"
+          tests/test_verified_context.py tests/test_learning_context.py tests/test_council_budget.py
+          tests/test_omega_ingress.py tests/test_backup_runtime.py tests/test_memory_bundle.py
+          tests/test_bundle_media.py tests/test_action_gateway.py tests/test_voice_ingress.py
+          tests/test_banc_o2_o5_r2.py"
+      # Dépôt entier monté : certains tests d'intégration lisent tools/ à la racine (agent_workbench).
       - name: Tous les tests + couverture
         run: >-
-          docker run --rm -v "$PWD":/src -w /src adria-core-test sh -c
+          docker run --rm -v "$GITHUB_WORKSPACE":/repo -w /repo/adria_core adria-core-test sh -c
           "apk add --no-cache py3-pytest py3-pytest-cov >/dev/null &&
           python3 -m pytest -q -p no:cacheprovider --cov=app --cov-report=term --cov-report=xml tests"
       - uses: actions/upload-artifact@v4

@@ -49,11 +49,13 @@ def texte_ligne(resume: str, detail: str | None) -> str:
 
 
 class Sens:
-    def __init__(self, memoire, ollama_url: str, modele: str = MODELE, seuil: float = SEUIL):
+    def __init__(self, memoire, ollama_url: str, modele: str = MODELE, seuil: float = SEUIL,
+                 *, lot: int = LOT):
         self.m = memoire
         self.url = ollama_url
         self.modele = modele
         self.seuil = seuil
+        self.lot = lot if type(lot) is int and 1 <= lot <= LOT else LOT
         self.session = None
         self.indexation: dict = {}
         self._query_cache = OrderedDict()
@@ -71,7 +73,7 @@ class Sens:
         async with self.session.post(
                 f"{self.url}/api/embed",
                 json={"model": self.modele, "input": textes, "keep_alive": "24h"},
-                timeout=aiohttp.ClientTimeout(total=delai)) as r:
+                timeout=aiohttp.ClientTimeout(total=delai), allow_redirects=False) as r:
             if r.status == 404:
                 raise ModeleAbsent(self.modele)
             r.raise_for_status()
@@ -112,7 +114,7 @@ class Sens:
         t0 = time.monotonic()
         faites, erreur = 0, None
         while faites < max_lignes:
-            lot = self.a_indexer(min(LOT, max_lignes - faites))
+            lot = self.a_indexer(min(self.lot, max_lignes - faites))
             if not lot:
                 break
             try:

@@ -1,4 +1,5 @@
 """Local backup staging; never restores over a running Core."""
+from contextlib import closing
 import hashlib
 import json
 import os
@@ -16,14 +17,14 @@ def digest(path):
         return hashlib.file_digest(f, 'sha256').hexdigest()
 
 
-def inventory(root):
+def inventory(root, *, exclude_manifest=True):
     result = {}
     for p in sorted(root.rglob('*')):
         if p.is_symlink():
             raise ValueError('symbolic link forbidden')
-        if p.is_file() and p != root / 'manifest.json':
+        if p.is_file() and (not exclude_manifest or p != root / 'manifest.json'):
             result[p.relative_to(root).as_posix()] = digest(p)
-        elif not p.is_dir() and p != root / 'manifest.json':
+        elif not p.is_dir() and (not exclude_manifest or p != root / 'manifest.json'):
             raise ValueError('unsupported file')
     return result
 
@@ -42,8 +43,9 @@ class BackupManager:
                     raise RuntimeError('Guardian lock unavailable')
                 if self.memoire.db.in_transaction:
                     raise RuntimeError('database transaction active')
-                with sqlite3.connect(stage / 'memory.db') as target:
+                with closing(sqlite3.connect(stage / 'memory.db')) as target:
                     self.memoire.db.backup(target)
+                    target.execute("PRAGMA journal_mode=DELETE")
                     if target.execute('PRAGMA integrity_check').fetchone()[0] != 'ok':
                         raise ValueError('database integrity failure')
                 missing = []
@@ -54,9 +56,9 @@ class BackupManager:
                     if not src.exists():
                         missing.append(name)
                         continue
-                    before = inventory(src)
+                    before = inventory(src, exclude_manifest=False)
                     shutil.copytree(src, stage / name, symlinks=True)
-                    if before != inventory(stage / name) or before != inventory(src):
+                    if before != inventory(stage / name, exclude_manifest=False) or before != inventory(src, exclude_manifest=False):
                         raise RuntimeError('source changed during backup')
                 manifest = {'schema': 1, 'missing': missing, 'files': inventory(stage)}
                 (stage / 'manifest.json').write_text(json.dumps(manifest), encoding='utf-8')
@@ -71,7 +73,8 @@ class BackupManager:
     def verify(path):
         root = Path(path)
         manifest = root / 'manifest.json'
-        if root.is_symlink() or manifest.is_symlink():
+        if (root.is_symlink() or not root.is_dir() or manifest.is_symlink()
+                or not manifest.is_file() or not (root / "memory.db").is_file()):
             return False
         try:
             data = json.loads(manifest.read_text(encoding='utf-8'))
@@ -109,7 +112,7 @@ class BackupManager:
             shutil.copytree(source, stage, dirs_exist_ok=True, symlinks=True)
             if not cls.verify(stage) or digest(stage / 'manifest.json') != expected_manifest_sha256:
                 raise ValueError('restore copy verification failed')
-            with sqlite3.connect((stage / 'memory.db').resolve().as_uri() + '?mode=ro', uri=True) as db:
+            with closing(sqlite3.connect((stage / 'memory.db').resolve().as_uri() + '?mode=ro', uri=True)) as db:
                 if db.execute('PRAGMA integrity_check').fetchall() != [('ok',)]:
                     raise ValueError('database integrity failure')
             # Reserve the target exclusively; never replace an existing directory.

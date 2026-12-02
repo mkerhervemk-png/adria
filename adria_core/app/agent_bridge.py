@@ -30,6 +30,8 @@ def validate_proposal(proposal, registry):
             raise ValueError('path outside scope')
         if any(p in ('', '.', '..') or p.startswith('.') for p in path.split('/')):
             raise ValueError('unsafe path')
-        if PurePosixPath(path).name in {'guardian.py', 'agent_bridge.py', 'agent_registry.py', 'confidentialite.py', 'agent_collaboration.py', 'continuous_evolution.py', 'development_sandbox.py', 'backup_manager.py', 'universal_agent_api.py', 'agent_handoff.py', 'council_budget.py', 'council_context.py', 'hybrid_privacy.py', 'backup_policy.py', 'backup_runtime.py', 'main.py', 'brain.py', 'mcp.py', 'routeur.py', 'voice_context.py', 'voice_gateway.py', 'ai_council.py', 'council_review.py', 'omega_router.py', 'learning_context.py', 'proactive_context.py', 'self_learning.py', 'proposal_scan.py'}:
+        if PurePosixPath(path).name in {'guardian.py', 'agent_bridge.py', 'agent_registry.py', 'confidentialite.py', 'agent_collaboration.py', 'continuous_evolution.py', 'development_sandbox.py', 'backup_manager.py', 'universal_agent_api.py', 'agent_handoff.py', 'council_budget.py', 'council_context.py', 'hybrid_privacy.py', 'backup_policy.py', 'backup_runtime.py', 'main.py', 'brain.py', 'mcp.py', 'routeur.py', 'voice_context.py', 'voice_gateway.py', 'ai_council.py', 'council_review.py', 'omega_router.py', 'learning_context.py', 'proactive_context.py', 'self_learning.py', 'proposal_scan.py', 'omega_ingress.py', 'omega_runtime.py',
+                                          'resilience_gate.py', 'secondary_backup.py', 'secondary_restore.py',
+                                          'memory_bundle.py', 'memory_continuity.py', 'migration_rehearsal.py'}:
             raise PermissionError('security module requires separate review')
     return {'agent': agent, 'base_commit': sha, 'paths': sorted(set(paths)), 'status': 'review_required'}

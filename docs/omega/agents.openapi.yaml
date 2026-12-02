@@ -1,0 +1,94 @@
+openapi: 3.1.0
+info:
+  title: Atelier ADRIA OMEGA
+  version: 1.0.0
+  description: Dépôt et revue de propositions inertes sur un poste isolé.
+servers:
+  - url: http://127.0.0.1:8765
+security:
+  - agent: []
+    token: []
+paths:
+  /v1/capabilities:
+    get:
+      operationId: lireCapacites
+      responses:
+        '200': {description: Capacités et commit de base}
+        '401': {description: Identité ou jeton invalide}
+  /v1/proposals:
+    post:
+      operationId: deposerProposition
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [proposal, files]
+              properties:
+                proposal:
+                  type: object
+                  required: [agent, base_commit, paths]
+                  properties:
+                    agent: {type: string, pattern: '^[a-zA-Z0-9_-]{1,64}$'}
+                    base_commit: {type: string, pattern: '^[a-f0-9]{40}$'}
+                    paths:
+                      type: array
+                      minItems: 1
+                      maxItems: 50
+                      items: {type: string}
+                files:
+                  type: object
+                  maxProperties: 50
+                  additionalProperties: {type: string, contentEncoding: base64}
+      responses:
+        '200': {description: Manifeste de proposition et empreintes des fichiers}
+        '400': {description: Proposition invalide}
+        '401': {description: Identité ou jeton invalide}
+        '403': {description: Périmètre interdit}
+  /v1/proposals/{ident}:
+    parameters:
+      - $ref: '#/components/parameters/proposalId'
+    get:
+      operationId: lireProposition
+      responses:
+        '200': {description: Statut de la proposition, empreinte et revues actives}
+        '401': {description: Identité ou jeton invalide}
+        '403': {description: Accès non autorisé}
+        '404': {description: Proposition absente}
+  /v1/proposals/{ident}/review:
+    parameters:
+      - $ref: '#/components/parameters/proposalId'
+    post:
+      operationId: reviserProposition
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision: {type: string, enum: [approve, reject]}
+                note: {type: string, maxLength: 2000}
+      responses:
+        '200': {description: Statut après revue}
+        '400': {description: Demande invalide}
+        '401': {description: Identité ou jeton invalide}
+        '403': {description: Autorisation de revue absente ou proposition propre}
+        '404': {description: Proposition absente}
+components:
+  parameters:
+    proposalId:
+      name: ident
+      in: path
+      required: true
+      schema: {type: string, pattern: '^[a-f0-9]{32}$'}
+  securitySchemes:
+    agent:
+      type: apiKey
+      in: header
+      name: X-ADRIA-Agent
+    token:
+      type: http
+      scheme: bearer

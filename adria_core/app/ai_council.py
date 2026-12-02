@@ -13,24 +13,24 @@ async def consult(router, prompt, providers, *, enabled=False, cloud_allowed=Fal
     if not isinstance(prompt, str) or not prompt.strip():
         return []
     deadline = Deadline(seconds)
-    results = []
     normalized = ('gemini_lite' if p == 'lite' else p for p in providers if isinstance(p, str))
     selected = list(dict.fromkeys(p for p in normalized if p in CLOUD))[:max_calls]
-    for provider in selected:
+    async def advisor(provider):
         if not deadline.remaining():
-            break
-        if budget is not None:
-            try:
-                if not budget.reserve(provider, (estimates or {}).get(provider)):
-                    continue
-            except Exception:
-                continue
+            return None
         try:
+            if budget is not None and not budget.reserve(provider, (estimates or {}).get(provider)):
+                return None
             result = await deadline.call(lambda: router.demander(
                 prompt, profondeur='profond', tache='omega_council', seulement=provider),
                 deadline.remaining())
         except Exception:
-            continue
-        if isinstance(result, dict) and result.get('ok') is True and result.get('moteur') == provider and isinstance(result.get('data'), str):
-            results.append({'provider': provider, 'advice': result['data'], 'trusted': False})
-    return results
+            return None
+        if (isinstance(result, dict) and result.get('ok') is True and result.get('moteur') == provider
+                and isinstance(result.get('data'), str)):
+            return {'provider': provider, 'advice': result['data'], 'trusted': False}
+        return None
+
+    # Start each bounded consultation in the same window. A timeout on one provider
+    # must leave successful consultations available. gather preserves configured order.
+    return [result for result in await asyncio.gather(*(advisor(p) for p in selected)) if result]

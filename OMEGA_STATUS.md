@@ -50,3 +50,52 @@ Départ : `adria-core` 7015a1c (0.22.5 + G0.1), production observée 0.22.5 dém
   d'identité fiable), sauvegarde OMEGA planifiée (pas de rotation : disque), ingress strict, restauration live.
 - Prochaine étape : renseigner `omega_identites` (user_id HA de chaque adulte) puis activer progressivement
   `omega_apprentissage`, `omega_anticipation`, et le conseil avec plafonds.
+
+## OMEGA 0.25.0 Intelligence — candidat
+
+Base comparée à GitHub `6fca2c3`, Home Assistant 0.23.2 et archive renforcée (697 tests reproduits).
+Interface privée OMEGA dans Ingress, BRAIN local, historique court, briefing 3×8, apprentissage, conseil public borné, diagnostic de maintenance et atelier de développement isolé. Voir [journal et preuves](OMEGA_025_RELEASE.md). Le déploiement dépend d’une validation Supervisor et d’une restauration réelle répétée hors production.
+
+## OMEGA 0.25.1 — candidat pour pilote isolé
+
+Reprise depuis l’archive cumulative 0.25.0 dont l’empreinte a été vérifiée. Le paquet 0.25.1 évoqué précédemment n’était pas récupérable. Les corrections connues ont été reproduites à partir du code disponible.
+
+- `app/bundle_media.py`, `memory_bundle.py`, `resilience_gate.py`, `resilience_cli.py` et `migration_rehearsal.py` réunissent les bases et les médias ADRIA pour la restauration hors ligne. Les tests couvrent les empreintes, les répertoires vides, l’absence déclarée de la base OMEGA, son journal orphelin et Frigate hors périmètre.
+- `app/omega_ingress.py` conserve les quarts qui débordent sur la fenêtre d’agenda et trie les répétitions d’heure en UTC. Les tests exercent également la lecture du quart pendant une panne d’agenda.
+- Les résultats et les contrôles de mise en service sont dans [la note 0.25.1](OMEGA_0251_RELEASE.md). Dernière lecture de la production le 2 décembre 2026 : 0.23.2. La prochaine étape est un pilote sur un Supervisor distinct et une répétition avec une vraie copie isolée.
+
+## OMEGA 0.25.2 — candidat corrigé après audit Claude du 2 décembre 2026 (non déployé)
+
+- Correctif : `resilience_gate.py` et `resilience_cli.py` lisent `options.json`. Si `archive_dossier` sort des quatre dossiers ADRIA, la capture est refusée jusqu’à ce que le dossier soit déclaré avec `--uncovered-path`. Avant ce correctif, il manquait au paquet sans aucun signal (`media_missing: []`). Tests ajoutés à `tests/test_resilience_gate.py`.
+- Tests réellement exécutés : 726 sur Python 3.13 (hôte) et 726 dans l’image amd64 (Alpine 3.24, Python 3.14). Banc Ingress simulé : 33/33. Retour arrière 0.23.2 → 0.25.1 → 0.23.2 sur les mêmes volumes, avec données synthétiques.
+- CI : la première exécution sur la branche a échoué à « Tous les tests ». `tests/test_omega_operability.py` importe `tools/agent_workbench.py`, à la racine du dépôt, alors que la CI ne montait que `adria_core/`. Le workflow monte désormais le dépôt entier (nom du contrôle `adria-core-tests` inchangé, aucun test retiré).
+- Limites : construction `docker build` sur `ghcr.io/home-assistant/amd64-base` impossible depuis l’environnement d’audit (registre bloqué). Ni vrai Supervisor ni CI GitHub n’ont été exercés. Aucune mesure n’a été faite sur le matériel cible avec Frigate.
+- CI GitHub `adria-core-tests` verte sur la branche (construction de l’image sur `amd64-base`, 375 tests de sécurité, 726 tests, couverture 84 %). Version portée à 0.25.2 pour distinguer le candidat corrigé de l’archive 0.25.1.
+- Prochaine étape : pilote sur un Supervisor distinct, répétition sur une vraie copie de la maison, mesure avec Frigate, puis autorisation explicite du propriétaire pour 0.25.2.
+
+## OMEGA 0.26.0 — candidat (Claude, 2 décembre 2026, non déployé)
+
+Départ `150a137` (0.25.1), puis fusion de `31ca756` (0.25.2, PR #20). Production lue : 0.23.2, saine. Détail et activation : [note 0.26.0](OMEGA_026_RELEASE.md).
+- Fichiers : `app/action_gateway.py` (nouveau), `app/voice_ingress.py` (nouveau), `app/main.py`, `app/omega_ingress.py`,
+  `config.yaml`, `README.md`, `.github/workflows/adria-core-tests.yml` (étape de sécurité complétée),
+  tests `test_action_gateway.py`, `test_voice_ingress.py`, `test_omega_operability.py`, `test_omega_ingress.py`.
+- Étape 5 : passerelle proposition → accord admin vérifié (empreinte, usage unique, 5 min) → Guardian → exécution →
+  vérification → retour arrière (1 h). 2 incidents en 7 jours suspendent la passerelle. Éteinte par défaut.
+- Étape 6 : voix raccordée à `VoiceGateway`. Enveloppe HA de confiance, appareils autorisés, voix toujours inconnue.
+  Éteinte par défaut.
+- Vie privée : `sensor.adria_core.dernier_carnet` réduit à l'état. Le contenu se lit dans le panel OMEGA admin.
+- Banc : O5 reçoit la vue du foyer d'office (Guardian). O2/R2 déjà couverts depuis 0.22.4. Rejeu au pire cas : 3/3.
+- Accord : panel OMEGA « Actions validées » et notification à boutons (`omega_actions_notifier`, compte admin seul).
+- Inventaire : `docs/raccordement_ha_026.md`. Aucun déclencheur HA de `adria_core_brain`.
+- Tests : 726 → 762 réussis en local (Python 3.13). Image Docker, CI GitHub et Supervisor réel non exercés.
+- CI GitHub `adria-core-tests` verte sur `6094d33` (exécution manuelle, construction de l'image comprise).
+- Scripts HA installés le 2 décembre 2026 sur autorisation de Mael : `script.adria_brain_voix` et `script.adria_action_validee`
+  (modèles de `docs/raccordement_ha_026.md`). Ils restent sans effet sous 0.23.2 (aucun abonné aux événements).
+- Pilote non lancé. Lecture de l'appli en production : 0.23.2, `omega_identites` ne contient aucun compte `admin`, donc
+  aucun accord ne serait possible. Il faut aussi fusionner la PR #21 vers `adria-core`, une sauvegarde vérifiée et
+  l'accord explicite de Mael sur la version et le périmètre. Aucun outil MCP ne modifie les options de l'appli.
+- 2 décembre 2026, 19h08 : sauvegarde partielle de l'appli en 0.23.2 (`96c531c6`), vérifiée dans la liste. Fusion de la PR #21
+  refusée par la règle de `adria-core` : le contrôle `adria-core-tests` doit venir d'un événement `pull_request`, et les
+  poussées de la session n'en déclenchent pas (l'exécution manuelle verte sur `fb603ab` ne compte pas). Aucun contournement.
+- Prochaine étape : Mael déclenche le contrôle de la PR depuis GitHub, fusionne, met à jour l'appli, ajoute son compte `admin`
+  et les options du pilote ; puis essais.
