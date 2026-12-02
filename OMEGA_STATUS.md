@@ -63,3 +63,9 @@ Reprise depuis l’archive cumulative 0.25.0 dont l’empreinte a été vérifi�
 - `app/bundle_media.py`, `memory_bundle.py`, `resilience_gate.py`, `resilience_cli.py` et `migration_rehearsal.py` réunissent les bases et les médias ADRIA pour la restauration hors ligne. Les tests couvrent les empreintes, les répertoires vides, l’absence déclarée de la base OMEGA, son journal orphelin et Frigate hors périmètre.
 - `app/omega_ingress.py` conserve les quarts qui débordent sur la fenêtre d’agenda et trie les répétitions d’heure en UTC. Les tests exercent également la lecture du quart pendant une panne d’agenda.
 - Les résultats et les contrôles de mise en service sont dans [la note 0.25.1](OMEGA_0251_RELEASE.md). Dernière lecture de la production le 2 décembre 2026 : 0.23.2. La prochaine étape est un pilote sur un Supervisor distinct et une répétition avec une vraie copie isolée.
+
+### Audit Claude du 2 décembre 2026 (copie isolée, non déployée)
+
+- Correctif : `resilience_gate.py` et `resilience_cli.py` lisent `options.json`. Si `archive_dossier` sort des quatre dossiers ADRIA, la capture est refusée jusqu’à ce que le dossier soit déclaré avec `--uncovered-path`. Avant ce correctif, il manquait au paquet sans aucun signal (`media_missing: []`). Tests ajoutés à `tests/test_resilience_gate.py`.
+- Tests réellement exécutés : 726 sur Python 3.13 (hôte) et 726 dans l’image amd64 (Alpine 3.24, Python 3.14). Banc Ingress simulé : 33/33. Retour arrière 0.23.2 → 0.25.1 → 0.23.2 sur les mêmes volumes, avec données synthétiques.
+- Limites : construction `docker build` sur `ghcr.io/home-assistant/amd64-base` impossible depuis l’environnement d’audit (registre bloqué). Ni vrai Supervisor ni CI GitHub n’ont été exercés. Aucune mesure n’a été faite sur le matériel cible avec Frigate.

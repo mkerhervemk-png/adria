@@ -22,6 +22,8 @@ python3 resilience_cli.py rehearse /repetition/bundle EMPREINTE_DE_CONFIANCE /re
 python3 memory_continuity.py /copie/data/adria_core.db /repetition/restaure/memory.db --table lignes --table vecteurs
 ```
 
+La capture lit `options.json` dans la copie de `/data`. Si `archive_dossier` désigne un dossier autre que les quatre dossiers ADRIA, elle refuse de s’exécuter. Sauvegarder alors ce dossier à part, puis relancer la capture en le déclarant avec `--uncovered-path /media/mon_dossier`, une fois par dossier. La sortie indique `options_checked` et `uncovered_custom_paths`. Si `options_checked` vaut `false`, la copie ne contenait pas `options.json` : vérifier les chemins personnalisés à la main.
+
 Conserver l’empreinte émise par la capture dans un endroit distinct du paquet. Le manifeste contrôle les fichiers et sous-dossiers de la liste ADRIA, y compris les répertoires vides. `media_missing` énumère les dossiers absents et doit correspondre à l’inventaire réel établi à l’étape de préparation. `--require-media` exige cet inventaire. Les chemins personnalisés hors liste blanche nécessitent leur propre copie vérifiée.
 
 Quand le stockage historique ne possède pas encore de table `vecteurs`, comparer `lignes` et les tables réellement présentes. Vérifier les apprentissages et le budget si la base secondaire existe. Si la base n’a jamais été créée, constater son absence dans la copie et ajouter `--expect-no-omega-db` à la commande de capture avec `--media`. La vérification renvoie alors `omega_database: absent`. Un journal SQLite orphelin doit être résolu avant de retenir cette absence.
