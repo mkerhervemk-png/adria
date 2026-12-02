@@ -1,0 +1,138 @@
+name: ADRIA Core
+version: "0.25.1"
+slug: adria_core
+description: Cerveau d'ADRIA hors de HA — mémoire longue, routeur IA, carnet, purges, formulaires PDF, courriers et échéances, classement des papiers, abonnements, garanties, « sors-moi le papier », journal de famille, compétences apprises à la demande, « Mon passé », habitudes repérées, cerveau général, budget du foyer, menus et courses, aide aux devoirs, maintenance de la maison, recherche par le sens, procédures, journal erreur → correction, bus MCP (lecture seule, jetons par profil).
+arch:
+  - amd64
+init: false
+startup: application
+boot: auto
+homeassistant_api: true
+ingress: true
+ingress_port: 8099
+panel_icon: mdi:file-document-edit
+panel_title: ADRIA Formulaires
+map:
+  - type: media
+    read_only: false
+options:
+  omega_backup_enabled: false
+  omega_strict_event_ingress: false
+  omega_ingress_prive: false
+  omega_identites: []
+  omega_conseil_fournisseurs: []
+  heure_sync: "03:30"
+  listes:
+    - todo.adria_journal
+    - todo.adria_memoire
+    - todo.adria_jarvis_episodes
+    - todo.adria_memoire_perso
+    - todo.adria_souvenirs
+    - todo.adria_journal_interieur
+    - todo.adria_observations
+  archive_dossier: /media/adria_memoire
+  historique_jours: 14
+  historique:
+    - person.*
+    - sensor.adria_ou_*
+    - light.*
+    - media_player.lg_webos_tv_uj630v
+    - media_player.salon_decodeur_salon_media_player
+    - input_select.quart_mael
+    - input_boolean.mode_nuit
+  mcp_jetons: []
+  memoire_listes_strictes: false
+  memoire_sources_enfant: []
+  memoire_sources_inconnu: []
+  ollama_url: http://76e18fb5-ollama:11434
+  ollama_modele: llama3.2:3b
+  heure_carnet: "23:40"
+  formulaire_notifier: notify.mobile_app_telephone_mael_sm_s921b
+  courrier_calendrier: calendar.mael_adria
+  courrier_heure_rappel: "10:00"
+  onedrive_entree: "01KQQV8PJPMW0SZJMN0NQJJ827"
+  formulaire_profil:
+    nom: ""
+    prenom: ""
+    naissance: ""
+    lieu_naissance: ""
+    adresse: ""
+    code_postal: ""
+    ville: ""
+    telephone: ""
+    email: ""
+  formulaire_foyer:
+    - prenom: Vanessa
+      responsable: true
+    - prenom: Ryan
+      responsable: false
+    - prenom: Iwan
+      responsable: false
+    - prenom: Aelia
+      responsable: false
+schema:
+  omega_backup_enabled: bool?
+  omega_strict_event_ingress: bool?
+  omega_ingress_prive: bool?
+  omega_identites:
+    - ha_user_id: str
+      nom: str
+      role: list(adulte|admin)
+      entite_quart: str?
+      agenda_briefing: str?
+  omega_apprentissage: bool?
+  omega_anticipation: bool?
+  omega_conseil: bool?
+  omega_conseil_fournisseurs:
+    - str?
+  omega_conseil_plafond_jour_centimes: int(1,100000)?
+  omega_conseil_plafond_mois_centimes: int(1,1000000)?
+  omega_conseil_cout_appel_centimes: int(1,1000)?
+  sens_modele: str?
+  sens_lot_indexation: int(1,32)?
+  sens_seuil: float(0.3,0.95)?
+  mcp_jeton: password?
+  mcp_jeton_profil: list(adulte|enfant|inconnu)?
+  mcp_jetons:
+    - jeton: password
+      profil: list(adulte|enfant|inconnu)
+  memoire_listes_strictes: bool?
+  memoire_sources_enfant:
+    - str?
+  memoire_sources_inconnu:
+    - str?
+  heure_sync: match(^([01][0-9]|2[0-3]):[0-5][0-9]$)
+  listes:
+    - str
+  archive_dossier: str?
+  historique_jours: int(1,30)?
+  historique:
+    - str?
+  ollama_url: str?
+  ollama_modele: str?
+  heure_carnet: str?
+  formulaire_notifier: str?
+  courrier_calendrier: str?
+  courrier_heure_rappel: match(^([01][0-9]|2[0-3]):[0-5][0-9]$)?
+  habitudes_heure: match(^([01][0-9]|2[0-3]):[0-5][0-9]$)?
+  journal_heure: match(^([01][0-9]|2[0-3]):[0-5][0-9]$)?
+  onedrive_entree: str?
+  formulaire_profil:
+    nom: str?
+    prenom: str?
+    naissance: str?
+    lieu_naissance: str?
+    adresse: str?
+    code_postal: str?
+    ville: str?
+    telephone: str?
+    email: str?
+  formulaire_foyer:
+    - prenom: str
+      nom: str?
+      naissance: str?
+      lieu_naissance: str?
+      etablissement: str?
+      telephone: str?
+      email: str?
+      responsable: bool?

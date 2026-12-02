@@ -1,0 +1,87 @@
+name: ADRIA Core — tests
+
+# Validation seulement (fiche R7) : aucune publication, aucun secret, lecture seule du dépôt.
+on:
+  # G0.1 : contrôle OBLIGATOIRE à la fusion -> produit pour TOUTE PR vers adria-core, quels que soient les
+  # fichiers touchés (un filtre `paths` laisserait le contrôle requis « en attente » et bloquerait la PR).
+  # `garde/essai-*` = voie d'essai de la règle (validation et revalidation), sans toucher adria-core.
+  pull_request:
+    branches: [adria-core, 'garde/essai-*']
+  push:
+    branches: [adria-core]
+    paths: ['adria_core/**', '.github/workflows/adria-core-tests.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: adria-core-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    # Nom du contrôle exigé par la règle G0.1 : ne JAMAIS le changer sans suivre la procédure G0.1 §7.
+    name: adria-core-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: adria_core
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Outils d'analyse
+        run: pip install ruff==0.8.* pyyaml==6.*
+      - name: Format et analyse statique (erreurs bloquantes)
+        run: ruff check --select E9,F63,F7,F82 app tests
+      - name: Contrôle de la configuration
+        run: |
+          python - <<'EOF'
+          import re, yaml
+          cfg = yaml.safe_load(open("config.yaml", encoding="utf-8"))
+          code = open("app/main.py", encoding="utf-8").read()
+          v = re.search(r'^VERSION = "([^"]+)"', code, re.M).group(1)
+          assert cfg["version"] == v, f"config.yaml {cfg['version']} != main.py {v}"
+          readme = open("README.md", encoding="utf-8").readline()
+          assert f"v{v}" in readme, f"README annonce {readme.strip()} au lieu de v{v}"
+          for k in cfg["options"]:
+              assert k in cfg["schema"], f"option {k} absente du schéma"
+          print("configuration cohérente :", v)
+          EOF
+      # Installation reproductible : les tests tournent DANS l'image de l'appli (même Dockerfile, même
+      # Alpine, mêmes poppler/pypdf/reportlab qu'en production), pas sur l'Ubuntu du runner.
+      - name: Image de l'appli (Dockerfile)
+        run: docker build -t adria-core-test .
+      # G0.1 : Guardian, BRAIN et registre d'ancrage rejoignent l'étape de sécurité. Un fichier absent fait
+      # échouer pytest (code 4) : la liste ne peut pas maigrir en silence.
+      - name: Tests de sécurité (P1, bloquants) — confidentialité, purge, Guardian, BRAIN, ancrage
+        run: >-
+          docker run --rm -v "$GITHUB_WORKSPACE":/repo -w /repo/adria_core adria-core-test sh -c
+          "apk add --no-cache py3-pytest py3-pytest-cov >/dev/null &&
+          python3 -m pytest -q -p no:cacheprovider
+          tests/test_securite_v0212.py tests/test_purge_garde.py tests/test_consolidation.py
+          tests/test_ascension.py
+          tests/test_v0221.py tests/test_v0221_rev2.py tests/test_v0221_rev3.py
+          tests/test_v0221_rev4.py tests/test_v0221_rev5.py tests/test_v0221_rev6.py
+          tests/test_v0222.py tests/test_v0223.py tests/test_v0224.py tests/test_v0225.py
+          tests/test_omega_runtime.py tests/test_strict_ingress.py tests/test_hybrid_privacy.py
+          tests/test_verified_context.py tests/test_learning_context.py tests/test_council_budget.py
+          tests/test_omega_ingress.py tests/test_backup_runtime.py tests/test_memory_bundle.py
+          tests/test_bundle_media.py"
+      # Dépôt entier monté : certains tests d'intégration lisent tools/ à la racine (agent_workbench).
+      - name: Tous les tests + couverture
+        run: >-
+          docker run --rm -v "$GITHUB_WORKSPACE":/repo -w /repo/adria_core adria-core-test sh -c
+          "apk add --no-cache py3-pytest py3-pytest-cov >/dev/null &&
+          python3 -m pytest -q -p no:cacheprovider --cov=app --cov-report=term --cov-report=xml tests"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: couverture-adria-core
+          path: adria_core/coverage.xml
+          if-no-files-found: ignore
