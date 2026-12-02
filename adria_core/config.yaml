@@ -1,5 +1,5 @@
 name: ADRIA Core
-version: "0.25.1"
+version: "0.26.0"
 slug: adria_core
 description: Cerveau d'ADRIA hors de HA — mémoire longue, routeur IA, carnet, purges, formulaires PDF, courriers et échéances, classement des papiers, abonnements, garanties, « sors-moi le papier », journal de famille, compétences apprises à la demande, « Mon passé », habitudes repérées, cerveau général, budget du foyer, menus et courses, aide aux devoirs, maintenance de la maison, recherche par le sens, procédures, journal erreur → correction, bus MCP (lecture seule, jetons par profil).
 arch:
@@ -21,6 +21,8 @@ options:
   omega_ingress_prive: false
   omega_identites: []
   omega_conseil_fournisseurs: []
+  omega_actions_entites: []
+  omega_voix_appareils: []
   heure_sync: "03:30"
   listes:
     - todo.adria_journal
@@ -88,6 +90,12 @@ schema:
   omega_conseil_plafond_jour_centimes: int(1,100000)?
   omega_conseil_plafond_mois_centimes: int(1,1000000)?
   omega_conseil_cout_appel_centimes: int(1,1000)?
+  omega_actions: bool?
+  omega_actions_entites:
+    - str?
+  omega_voix: bool?
+  omega_voix_appareils:
+    - str?
   sens_modele: str?
   sens_lot_indexation: int(1,32)?
   sens_seuil: float(0.3,0.95)?

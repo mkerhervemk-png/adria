@@ -1,4 +1,4 @@
-# ADRIA Core (v0.25.1)
+# ADRIA Core (v0.26.0)
 
 **Règle permanente : le Core n'efface jamais une ligne** (test automatique : aucun DELETE/DROP/TRUNCATE dans le code).
 
@@ -6,6 +6,32 @@ Cerveau d'ADRIA hors de Home Assistant : mémoire longue (SQLite + recherche par
 routeur IA, carnet de bord, purges des listes HA, consolidation de nuit, formulaires PDF, courriers et
 échéances, papiers, budget, menus, devoirs, maintenance, habitudes, procédures, journal erreur → correction
 et bus MCP en lecture seule.
+
+## Nouveau en 0.26.0 — action validée, voix raccordée, carnet privé (tout éteint par défaut)
+
+- **Passerelle d'action validée** (`app/action_gateway.py`, option `omega_actions`, entités pilotes dans
+  `omega_actions_entites`). Événement `adria_core_action` avec `operation` : `proposer`, `approuver`,
+  `refuser`, `annuler`, `lister`. Réponse : `adria_core_action_resultat`. Chaîne : une personne vérifiée
+  (`context.user_id`) propose une action précise (`turn_on`/`turn_off` sur `light`, `switch`, `fan`,
+  `input_boolean`, sans paramètre). Un **administrateur vérifié** accorde en reprenant l'empreinte SHA-256 de
+  l'action. L'accord est à **usage unique**, expire après **5 min**, et le Guardian est consulté de nouveau
+  avant l'appel. L'état obtenu est vérifié. Le **retour arrière** est unique, réservé à l'admin, possible
+  pendant **1 h**, et rien n'est écrasé si l'entité a été modifiée depuis. **2 incidents en 7 jours**
+  suspendent la passerelle. Le journal est en ajout seul (base OMEGA) et chaque accord exécuté est inscrit
+  dans le journal chaîné du Guardian. Les entités sensibles, les garde-fous `adria_core_*` et l'arrêt
+  d'urgence restent refusés. Quand la passerelle est éteinte, aucun fichier n'est créé.
+- **Voix raccordée** (`app/voice_ingress.py`, options `omega_voix` et `omega_voix_appareils`). Une demande
+  `adria_core_brain` avec `voix: true` et `appareil` (Echo `media_player.*` ou `assist_satellite.*` autorisé)
+  passe par `VoiceGateway`. Seules les données de l'enveloppe HA servent de preuve (`context.id`,
+  `time_fired`) : anti-rejeu, âge maximal de 2 min. La demande est ignorée pendant les heures de silence
+  (22 h – 7 h). **Une voix est toujours « inconnue »** : profil inconnu, aucune mémoire personnelle, même
+  si le compte HA qui émet l'événement est administrateur. Option éteinte : chemin historique inchangé.
+- **Carnet du soir hors du capteur public** : `sensor.adria_core` ne publie plus que l'état du carnet
+  (`ok`, `quand`, `moteur`, `essai`). Le texte se lit dans le panel OMEGA (« Carnet du soir »), réservé à
+  l'administrateur vérifié et bloqué pendant l'arrêt d'urgence. Lecture de la maison le 02/12 : aucune
+  automatisation, aucun script ni tableau de bord enregistré n'utilisait cet attribut.
+- `sensor.adria_core_omega` ajoute `voix_raccordee` et `actions` (comptes par statut, nombre d'entités
+  pilotes, incidents, suspension). Aucun nom d'entité ni de personne n'y figure.
 
 ## Nouveau en 0.25.1 — répétition hors ligne des sauvegardes ADRIA
 

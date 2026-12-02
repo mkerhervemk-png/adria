@@ -29,7 +29,7 @@ def test_candidate_reopens_a_historical_database_without_losing_rows(tmp_path, m
     monkeypatch.setattr(main, "lire_options", lambda: {})
     core = main.Core()
     try:
-        assert core.version == "0.25.1"
+        assert core.version == "0.26.0"
         assert compare(fixture, copy)["preserved"]
         assert not core.omega_prive and not core.backup_runtime.enabled
         assert not (tmp_path / "adria_omega.db").exists()
@@ -80,3 +80,27 @@ def test_workbench_separate_tokens_proposal_and_review(tmp_path):
             assert result["status"] == "peer_reviewed" and not result["deployment_authorized"]
             assert (session / "proposals" / proposal["id"] / "payload" / path).read_bytes() == b"VALUE = 1\n"
     asyncio.run(run())
+
+
+def test_core_026_actions_et_voix_eteintes_par_defaut_puis_activables(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "BASE", str(tmp_path / "adria_core.db"))
+    monkeypatch.setattr(main, "BASE_OMEGA", str(tmp_path / "adria_omega.db"))
+    monkeypatch.setattr(main, "lire_options", lambda: {})
+    core = main.Core()
+    try:
+        assert core.voice_context is None and core.actions is not None and not core.actions.actif
+        assert not (tmp_path / "adria_omega.db").exists()
+        refus = asyncio.run(core.actions.traiter({"user_id": "x"}, {"operation": "proposer"}))
+        assert refus["refus"] == "actions_eteintes"
+    finally:
+        core.memoire.db.close()
+    monkeypatch.setattr(main, "lire_options", lambda: {
+        "omega_actions": True, "omega_actions_entites": ["light.essai"],
+        "omega_voix": True, "omega_voix_appareils": ["media_player.essai"]})
+    core = main.Core()
+    try:
+        assert core.voice_context is not None and core.actions.actif
+        assert core.actions.entites == {"light.essai"}
+        assert (tmp_path / "adria_omega.db").exists()
+    finally:
+        core.memoire.db.close()

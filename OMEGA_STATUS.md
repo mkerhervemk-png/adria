@@ -70,3 +70,17 @@ Reprise depuis l’archive cumulative 0.25.0 dont l’empreinte a été vérifi�
 - Tests réellement exécutés : 726 sur Python 3.13 (hôte) et 726 dans l’image amd64 (Alpine 3.24, Python 3.14). Banc Ingress simulé : 33/33. Retour arrière 0.23.2 → 0.25.1 → 0.23.2 sur les mêmes volumes, avec données synthétiques.
 - CI : la première exécution sur la branche a échoué à « Tous les tests ». `tests/test_omega_operability.py` importe `tools/agent_workbench.py`, à la racine du dépôt, alors que la CI ne montait que `adria_core/`. Le workflow monte désormais le dépôt entier (nom du contrôle `adria-core-tests` inchangé, aucun test retiré).
 - Limites : construction `docker build` sur `ghcr.io/home-assistant/amd64-base` impossible depuis l’environnement d’audit (registre bloqué). Ni vrai Supervisor ni CI GitHub n’ont été exercés. Aucune mesure n’a été faite sur le matériel cible avec Frigate.
+
+## OMEGA 0.26.0 — candidat (Claude, 2 décembre 2026, non déployé)
+
+Départ `150a137` (0.25.1). Production lue : 0.23.2, saine. Détail et activation : [note 0.26.0](OMEGA_026_RELEASE.md).
+- Fichiers : `app/action_gateway.py` (nouveau), `app/voice_ingress.py` (nouveau), `app/main.py`, `app/omega_ingress.py`,
+  `config.yaml`, `README.md`, `.github/workflows/adria-core-tests.yml` (étape de sécurité complétée),
+  tests `test_action_gateway.py`, `test_voice_ingress.py`, `test_omega_operability.py`, `test_omega_ingress.py`.
+- Étape 5 : passerelle proposition → accord admin vérifié (empreinte, usage unique, 5 min) → Guardian → exécution →
+  vérification → retour arrière (1 h). 2 incidents en 7 jours suspendent la passerelle. Éteinte par défaut.
+- Étape 6 : voix raccordée à `VoiceGateway`. Enveloppe HA de confiance, appareils autorisés, voix toujours inconnue.
+  Éteinte par défaut.
+- Vie privée : `sensor.adria_core.dernier_carnet` réduit à l'état. Le contenu se lit dans le panel OMEGA admin.
+- Tests : 726 → 755 réussis en local (Python 3.13). Image Docker, CI GitHub et Supervisor réel non exercés.
+- Prochaine étape : CI GitHub sur la branche, puis pilote sous un Supervisor distinct avec une lampe non sensible.

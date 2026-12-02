@@ -49,6 +49,8 @@ ADMIN_PANEL = """
 </form>
 <h2>Diagnostic ADRIA</h2>
 <form id="diagnostic"><button>Afficher les problèmes observés</button></form>
+<h2>Carnet du soir</h2>
+<form id="carnet"><button>Lire le dernier carnet</button></form>
 """
 
 PANEL = """
@@ -109,7 +111,7 @@ class OmegaIngress:
     def routes(self):
         return [
             web.get("/omega", self.panel),
-            web.post("/omega/{operation:brain|briefing|apprentissage|conseil|diagnostic}", self.post),
+            web.post("/omega/{operation:brain|briefing|apprentissage|conseil|diagnostic|carnet}", self.post),
         ]
 
     def _identity(self, request):
@@ -153,7 +155,7 @@ class OmegaIngress:
         if not isinstance(data, dict):
             return self._response({"ok": False, "refus": "json_invalide"}, 400)
         operation = request.match_info["operation"]
-        if operation in {"brain", "conseil", "diagnostic"} and role != "admin":
+        if operation in {"brain", "conseil", "diagnostic", "carnet"} and role != "admin":
             raise web.HTTPForbidden()
         if operation == "apprentissage":
             if await self.core.guardian.arret_urgence():
@@ -165,6 +167,13 @@ class OmegaIngress:
             return self._response(await self._council(context, data))
         if operation == "diagnostic":
             return self._response(await self._diagnostic())
+        if operation == "carnet":
+            if await self.core.guardian.arret_urgence():
+                return self._response({"ok": False, "refus": "arret_urgence"}, 403)
+            carnet = getattr(getattr(self.core, "agent_memoire", None), "dernier", None)
+            carnet = carnet if isinstance(carnet, dict) else {}
+            return self._response({"ok": bool(carnet), **{k: carnet.get(k) for k in
+                                   ("quand", "carnet", "reflexion", "presences", "moteur")}})
         return await self._brain(context, data)
 
     async def _brain(self, context, data):

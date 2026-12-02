@@ -34,6 +34,8 @@ from guardian import Guardian
 from strict_ingress import prepare_event
 from backup_runtime import BackupRuntime
 import omega_runtime as OM
+import action_gateway as AG
+import voice_ingress as VX
 from habitudes import AgentHabitudes
 from maintenance import AgentMaintenance
 from analyse import AgentAnalyse, HEURES as HEURES_ANALYSE
@@ -69,7 +71,7 @@ API = "http://supervisor/core/api"
 WS = "ws://supervisor/core/websocket"
 OPTIONS = "/data/options.json"
 BASE = "/data/adria_core.db"
-VERSION = "0.25.1"
+VERSION = "0.26.0"
 BASE_OMEGA = "/data/adria_omega.db"  # 0.23.0 : journal F08 + budget du conseil, séparés de la mémoire
 
 
@@ -79,6 +81,16 @@ def lire_options() -> dict:
             return json.load(f)
     except (OSError, ValueError):
         return {}
+
+
+CHAMPS_CARNET_PUBLICS = ("ok", "quand", "moteur", "essai")
+
+
+def etat_carnet(carnet) -> dict | None:
+    """Attribut public de sensor.adria_core : jamais le texte, la réflexion ni les présences."""
+    if not isinstance(carnet, dict) or not carnet:
+        return None
+    return {k: carnet[k] for k in CHAMPS_CARNET_PUBLICS if k in carnet}
 
 
 class Core:
@@ -180,7 +192,19 @@ class Core:
         self.brain = BR.Brain(self, self.guardian, **self.omega.adaptateurs())
         self.strict_event_ingress = opts.get("omega_strict_event_ingress", False) is True
         self.omega_prive = opts.get("omega_ingress_prive") is True
-        self.voice_context = None  # optional trusted ingress; legacy path unchanged
+        # 0.26.0 : voix raccordée (éteinte par défaut ; une voix n'est jamais une identité)
+        try:
+            from notifs import FUSEAU, calme
+            self.voice_context = VX.construire(opts, lambda t: calme(t.astimezone(FUSEAU)))
+        except Exception:
+            LOG.exception("Voix OMEGA indisponible : chemin historique conservé")
+            self.voice_context = None
+        # 0.26.0 : passerelle d'action validée (proposition -> accord admin vérifié -> exécution -> retour)
+        try:
+            self.actions = AG.ActionGateway(self, self.guardian, self.omega.identites, BASE_OMEGA, opts)
+        except Exception:
+            LOG.exception("Passerelle d'action indisponible : aucune action possible")
+            self.actions = None
         self.banc_en_cours = False
         self.heure_rappel: str = opts.get("courrier_heure_rappel") or "10:00"
         self.dernier_moteur: str | None = None
@@ -695,7 +719,8 @@ class Core:
                     "depuis": s["depuis"],
                     "derniere_sync": self.derniere_sync,
                     "derniere_erreur": self.derniere_erreur,
-                    "dernier_carnet": self.agent_memoire.dernier or None,
+                    # 0.26.0 : état seulement ; le contenu se lit dans le panel OMEGA (admin vérifié)
+                    "dernier_carnet": etat_carnet(self.agent_memoire.dernier),
                     "derniere_consolidation": self.consolidation.resume(),
                     "derniere_purge": self.derniere_purge,
                     "dernier_passe": self.passe.dernier,
@@ -835,8 +860,13 @@ class Core:
             LOG.warning("%s non publié : %s", entite, e)
 
     async def publier_omega(self) -> None:
-        await self.publier_capteur(OM.CAPTEUR, self.omega.etat(
-            self.version, self.backup_runtime.enabled, self.strict_event_ingress))
+        etat = self.omega.etat(self.version, self.backup_runtime.enabled, self.strict_event_ingress)
+        etat["attributes"]["voix_raccordee"] = getattr(self, "voice_context", None) is not None
+        try:  # 0.26.0 : comptes seulement (ni entité, ni personne)
+            etat["attributes"]["actions"] = self.actions.etat() if getattr(self, "actions", None) else None
+        except Exception:
+            etat["attributes"]["actions"] = {"erreur": 1}
+        await self.publier_capteur(OM.CAPTEUR, etat)
 
     async def apprentissage_omega(self, contexte, data: dict) -> dict:
         res = await self.omega.apprentissage(contexte, data)
@@ -879,6 +909,24 @@ class Core:
         """v0.22.2 : événement adria_core_contradiction {ids: [..]} -> contradictions marquées « tranchées »."""
         res = self.brain.trancher(data)
         await self.publier_brain()
+        return res
+
+    async def brain_evenement(self, e: dict) -> dict:
+        """0.26.0 : lie l'enveloppe HA de confiance (context.id, time_fired) à la requête pour la voix."""
+        data = e.get("data", {})
+        jeton = VX.EVENEMENT_HA.set(VX.meta(e))
+        try:
+            if self.omega_prive:
+                return await self.brain_voix(data)
+            return await self.omega.avec_identite(e.get("context"), data, self.brain_voix)
+        finally:
+            VX.EVENEMENT_HA.reset(jeton)
+
+    async def action_evenement(self, contexte, data: dict) -> dict:
+        if self.actions is None:
+            return {"ok": False, "refus": "passerelle_indisponible"}
+        res = await self.actions.traiter(contexte, data)
+        await self.publier_omega()
         return res
 
     async def brain_voix(self, data: dict) -> dict:
@@ -957,7 +1005,7 @@ class Core:
                                              "adria_core_analyse", "adria_core_veille",
                                              "adria_core_bilan", "adria_core_bilan_envoyer", "adria_core_famille",
                                              "adria_core_monde", "adria_core_brain", "adria_core_banc",
-                                             "adria_core_contradiction", OM.EVENEMENT,
+                                             "adria_core_contradiction", OM.EVENEMENT, AG.EVENEMENT,
                                              "call_service",
                                              "mobile_app_notification_action"), 1):
                         await ws.send_json({"id": i, "type": "subscribe_events", "event_type": evt})
@@ -1052,10 +1100,11 @@ class Core:
                         elif e["event_type"] == "adria_core_sens":
                             asyncio.create_task(self.indexer_sens(forcer=True))
                         elif e["event_type"] == "adria_core_brain":
-                            data = e.get("data", {})
-                            answer = (self.brain_voix(data) if self.omega_prive else
-                                      self.omega.avec_identite(e.get("context"), data, self.brain_voix))
-                            asyncio.create_task(self.repondre_evenement("adria_core_brain_resultat", answer))
+                            asyncio.create_task(self.repondre_evenement("adria_core_brain_resultat",
+                                                                        self.brain_evenement(e)))
+                        elif e["event_type"] == AG.EVENEMENT:
+                            asyncio.create_task(self.repondre_evenement(
+                                AG.EVENEMENT + "_resultat", self.action_evenement(e.get("context"), e.get("data", {}))))
                         elif e["event_type"] == OM.EVENEMENT:
                             asyncio.create_task(self.repondre_evenement(
                                 OM.EVENEMENT + "_resultat", self.apprentissage_evenement(

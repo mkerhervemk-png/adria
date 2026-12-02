@@ -310,3 +310,26 @@ def test_briefing_retains_shift_when_calendar_is_unreachable(tmp_path):
             assert result["quart"] == "nuit"
             assert result["agenda"] == {"etat": "indisponible", "evenements": []}
     asyncio.run(run())
+
+
+def test_carnet_lisible_seulement_par_l_admin_verifie(tmp_path):
+    """0.26.0 : le contenu du carnet quitte le capteur public et se lit dans le panel admin."""
+    import main
+    carnet = {"ok": True, "quand": "2026-12-01T23:40:04", "moteur": "gemini", "essai": False,
+              "carnet": "Carnet fictif", "reflexion": "Réflexion fictive", "presences": "Présences fictives"}
+    publics = main.etat_carnet(carnet)
+    assert publics == {"ok": True, "quand": "2026-12-01T23:40:04", "moteur": "gemini", "essai": False}
+    assert main.etat_carnet(None) is None and main.etat_carnet("texte") is None
+
+    async def run():
+        core, _, app = setup(tmp_path)
+        core.agent_memoire.dernier = carnet
+        async with TestClient(TestServer(app)) as client:
+            assert (await client.post("/omega/carnet", headers=headers(ADULTE_UID), json={})).status == 403
+            assert (await client.post("/omega/carnet", headers={UID_HEADER: ADMIN_UID}, json={})).status == 403
+            res = await (await client.post("/omega/carnet", headers=headers(), json={})).json()
+            assert res["ok"] and res["carnet"] == "Carnet fictif"
+            core.etats[GD.ARRET_URGENCE] = "on"
+            response = await client.post("/omega/carnet", headers=headers(), json={})
+            assert response.status == 403 and (await response.json())["refus"] == "arret_urgence"
+    asyncio.run(run())
