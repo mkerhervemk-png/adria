@@ -163,23 +163,27 @@ class Routeur:
             return "Ollama coupé"
         return None
 
-    async def appeler(self, moteur: str, prompt: str, tache: str) -> str:
+    async def appeler(self, moteur: str, prompt: str, tache: str, *, local_direct=False) -> str:
         if moteur == "ollama":
-            return nettoyer_ollama(await self.ha.ollama(prompt))
+            appel = self.ha.ollama_local if local_direct else self.ha.ollama
+            return nettoyer_ollama(await appel(prompt))
         return await self.ha.ai_task(ENTITES[moteur], prompt, f"{tache}_{moteur}")
 
     @staticmethod
     def erreur_surcharge(raison: str | None) -> bool:
         return bool(raison and raison.startswith("erreur") and SURCHARGE.search(raison))
 
-    async def essayer(self, moteur: str, prompt: str, tache: str, delai: float):
+    async def essayer(self, moteur: str, prompt: str, tache: str, delai: float, *, local_direct=False):
         try:
-            rep = await asyncio.wait_for(self.appeler(moteur, prompt, tache), delai)
+            appel = self.appeler(moteur, prompt, tache, local_direct=True) if local_direct else self.appeler(moteur, prompt, tache)
+            rep = await asyncio.wait_for(appel, delai)
             ok = reponse_valide(rep, moteur)
             return rep, ok, (None if ok else "réponse vide ou invalide")
         except asyncio.TimeoutError:
             return "", False, f"trop lent (> {delai} s)"
         except Exception as e:  # erreur réseau, service absent…
+            if local_direct:
+                return "", False, "Ollama direct indisponible"
             if moteur in ("openai", "copilot"):
                 return "", False, "erreur fournisseur externe"
             return "", False, f"erreur : {str(e)[:80]}"
@@ -230,7 +234,11 @@ class Routeur:
             if budget.remaining() <= 0:
                 break
             debut = time.monotonic()
-            rep, ok, raison = await self.essayer(moteur, texte_prompt, tache, min(delai, budget.remaining()))
+            if local_uniquement:
+                rep, ok, raison = await self.essayer(moteur, texte_prompt, tache, min(delai, budget.remaining()),
+                                                      local_direct=True)
+            else:
+                rep, ok, raison = await self.essayer(moteur, texte_prompt, tache, min(delai, budget.remaining()))
             if (not ok and moteur.startswith("gemini") and self.erreur_surcharge(raison)
                     and time.monotonic() - debut < 3 and not seulement):
                 await asyncio.sleep(min(self.PAUSE_REESSAI, budget.remaining()))  # Google saturé : un seul nouvel essai

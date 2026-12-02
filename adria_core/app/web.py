@@ -59,11 +59,12 @@ def lister_sorties(dossier: str, n: int = 15) -> list[str]:
 
 class PageFormulaires:
     def __init__(self, agent: F.AgentFormulaires, ha, courriers: "C.AgentCourriers | None" = None,
-                 retrouver: "RT.Retrouver | None" = None) -> None:
+                 retrouver: "RT.Retrouver | None" = None, *, omega=None) -> None:
         self.agent = agent
         self.ha = ha
         self.courriers = courriers
         self.retrouver = retrouver
+        self.omega = omega
 
     @web.middleware
     async def seulement_ha(self, request, handler):
@@ -76,6 +77,8 @@ class PageFormulaires:
         app.add_routes([web.get("/", self.accueil), web.post("/envoyer", self.envoyer),
                         web.get("/fichier/{nom}", self.fichier), web.get("/chercher", self.chercher),
                         web.get("/doc", self.doc)])
+        if self.omega is not None:
+            app.add_routes(self.omega.routes())
         return app
 
     @staticmethod
@@ -169,7 +172,8 @@ class PageFormulaires:
                           f"{img}<br><a class=bouton href='fichier/{html.escape(f)}' download>"
                           "Télécharger le PDF</a></div>")
         liste = "<h2>Formulaires remplis</h2>" + ("".join(cartes) or "<p class=gris>Aucun pour l'instant.</p>")
-        return page(self.bloc_papiers() + envoi + liste, message)
+        omega = '<p><a href="omega">Ouvrir ADRIA OMEGA</a></p>' if self.omega is not None else ""
+        return page(omega + self.bloc_papiers() + envoi + liste, message)
 
     async def envoyer(self, request) -> web.Response:
         lecteur = await request.multipart()

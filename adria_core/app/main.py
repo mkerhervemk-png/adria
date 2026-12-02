@@ -60,6 +60,7 @@ from retrouver import Retrouver
 from routeur import Routeur
 import suivis as S
 from web import PageFormulaires
+from omega_ingress import OmegaIngress
 from store import Memoire, lignes_historique, lire_archive
 
 LOG = logging.getLogger("adria_core")
@@ -68,7 +69,7 @@ API = "http://supervisor/core/api"
 WS = "ws://supervisor/core/websocket"
 OPTIONS = "/data/options.json"
 BASE = "/data/adria_core.db"
-VERSION = "0.23.2"
+VERSION = "0.25.1"
 BASE_OMEGA = "/data/adria_omega.db"  # 0.23.0 : journal F08 + budget du conseil, séparés de la mémoire
 
 
@@ -107,7 +108,8 @@ class Core:
         self.evolution = Evolution(self.memoire)  # lot E1
         self.procedures = Procedures(self.memoire)  # lot PR1
         self.sens = Sens(self.memoire, self.ollama_url, opts.get("sens_modele") or SE.MODELE,
-                         float(opts.get("sens_seuil") or SE.SEUIL))  # lot S1
+                         float(opts.get("sens_seuil") or SE.SEUIL),
+                         lot=opts.get("sens_lot_indexation", SE.LOT))  # lot S1
         self.mcp_jeton: str = str(opts.get("mcp_jeton") or "")
         # v0.21.2 (R1) : jetons MCP avec profil, politique de confidentialité côté serveur
         self.mcp_jetons = lire_jetons(self.mcp_jeton, opts.get("mcp_jetons") or [],
@@ -165,7 +167,10 @@ class Core:
         self.registre = AN.Registre()  # révision 6 : /media/adria_core_ancres/guardian.jsonl
         self.guardian = Guardian(self.memoire, self.etat, self.registre)
         self.backup_runtime = BackupRuntime(BASE, self.registre,
-                                            enabled=opts.get("omega_backup_enabled", False))
+                                            enabled=opts.get("omega_backup_enabled", False),
+                                            secondary=True,
+                                            secondary_required=(opts.get("omega_apprentissage") is True
+                                                                or opts.get("omega_conseil") is True))
         # 0.23.0 : adaptateurs OMEGA (identité HA vérifiée, apprentissage, anticipation, conseil), éteints par défaut
         try:
             self.omega = OM.OmegaRuntime(self, opts, BASE_OMEGA)
@@ -174,6 +179,7 @@ class Core:
             self.omega = OM.OmegaRuntime(self, {}, BASE_OMEGA)
         self.brain = BR.Brain(self, self.guardian, **self.omega.adaptateurs())
         self.strict_event_ingress = opts.get("omega_strict_event_ingress", False) is True
+        self.omega_prive = opts.get("omega_ingress_prive") is True
         self.voice_context = None  # optional trusted ingress; legacy path unchanged
         self.banc_en_cours = False
         self.heure_rappel: str = opts.get("courrier_heure_rappel") or "10:00"
@@ -378,18 +384,22 @@ class Core:
         except Exception:
             pass
 
-    async def ollama(self, prompt: str) -> str:
+    async def ollama_local(self, prompt: str) -> str:
+        """Direct local transport. Private prompts never go through an HA provider alias."""
         assert self.session is not None
+        async with self.session.post(
+            f"{self.ollama_url}/api/generate",
+            json={"model": self.ollama_modele, "prompt": prompt, "stream": False, "keep_alive": -1,
+                  "think": False, "options": {"num_ctx": 4096}},
+            timeout=aiohttp.ClientTimeout(total=300), allow_redirects=False,
+        ) as r:
+            r.raise_for_status()
+            return (await r.json()).get("response", "")
+
+    async def ollama(self, prompt: str) -> str:
         try:
-            async with self.session.post(
-                f"{self.ollama_url}/api/generate",
-                json={"model": self.ollama_modele, "prompt": prompt, "stream": False, "keep_alive": -1,
-                      "think": False, "options": {"num_ctx": 4096}},
-                timeout=aiohttp.ClientTimeout(total=300),
-            ) as r:
-                r.raise_for_status()
-                return (await r.json()).get("response", "")
-        except aiohttp.ClientError as e:  # Ollama injoignable en direct : passer par HA
+            return await self.ollama_local(prompt)
+        except aiohttp.ClientError as e:
             LOG.warning("Ollama direct indisponible (%s), passage par ai_task.adria_secours", e)
             return await self.ai_task("ai_task.adria_secours", prompt, "adria_core_ollama")
 
@@ -836,6 +846,11 @@ class Core:
             pass
         return res
 
+    async def apprentissage_evenement(self, contexte, data: dict) -> dict:
+        if self.omega_prive:
+            return {"ok": False, "refus": "utiliser_ingress_prive"}
+        return await self.apprentissage_omega(contexte, data)
+
     async def publier_evolution(self) -> None:
         await self.publier_capteur(EV.CAPTEUR, self.evolution.etat())
 
@@ -1037,12 +1052,13 @@ class Core:
                         elif e["event_type"] == "adria_core_sens":
                             asyncio.create_task(self.indexer_sens(forcer=True))
                         elif e["event_type"] == "adria_core_brain":
-                            asyncio.create_task(self.repondre_evenement(
-                                "adria_core_brain_resultat", self.omega.avec_identite(
-                                    e.get("context"), e.get("data", {}), self.brain_voix)))
+                            data = e.get("data", {})
+                            answer = (self.brain_voix(data) if self.omega_prive else
+                                      self.omega.avec_identite(e.get("context"), data, self.brain_voix))
+                            asyncio.create_task(self.repondre_evenement("adria_core_brain_resultat", answer))
                         elif e["event_type"] == OM.EVENEMENT:
                             asyncio.create_task(self.repondre_evenement(
-                                OM.EVENEMENT + "_resultat", self.apprentissage_omega(
+                                OM.EVENEMENT + "_resultat", self.apprentissage_evenement(
                                     e.get("context"), e.get("data", {}))))
                         elif e["event_type"] == "adria_core_contradiction":
                             asyncio.create_task(self.repondre_evenement(
@@ -1081,7 +1097,9 @@ class Core:
             await self.publier_budget()
             await self.devoirs.publier()
             try:
-                await PageFormulaires(self.formulaires, self, self.courriers, self.retrouver).demarrer()
+                private = OmegaIngress(self) if self.omega_prive else None
+                await PageFormulaires(self.formulaires, self, self.courriers, self.retrouver,
+                                      omega=private).demarrer()
             except Exception:
                 LOG.exception("Page formulaires")
             self.sens.session = session

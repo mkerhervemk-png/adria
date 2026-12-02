@@ -38,6 +38,9 @@ class FauxHA:
     async def ollama(self, prompt):
         return await self._rep("ollama", prompt)
 
+    async def ollama_local(self, prompt):
+        return await self._rep("ollama", prompt)
+
     async def statut(self, t):
         self.statuts.append(t)
 

@@ -187,16 +187,24 @@ class FauxSuivis:
                  "legale": True, "mois": 24}]
 
 
-def test_anticipation_echeances_reelles(tmp_path):
+def test_anticipation_echeances_reelles(tmp_path, monkeypatch):
     import suivis as S
     from datetime import timedelta
+    from notifs import FUSEAU
+
+    now = datetime(2026, 11, 30, 0, 30, tzinfo=FUSEAU)
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return now.astimezone(tz) if tz else now.replace(tzinfo=None)
+
+    monkeypatch.setattr(OM, "datetime", Clock)
     r = rt(tmp_path, omega_anticipation=True)
-    r.core = type("C", (), {"suivis": FauxSuivis(date.today() + timedelta(days=S.PREAVIS_JOURS))})()
+    r.core = type("C", (), {"suivis": FauxSuivis(now.date() + timedelta(days=S.PREAVIS_JOURS))})()
     cands = r.candidats("Adulte A")
     assert len(cands) == 1 and "Lave-linge" in cands[0].text and cands[0].owner == "Adulte A"
     pc = r.adaptateurs()["proactive_context"]
-    from notifs import FUSEAU
-    now = datetime.now(FUSEAU)
     data = {"question": "mon briefing du jour"}
     assert pc(data, data["question"], now) == []  # pas d'identité liée
     out = {}

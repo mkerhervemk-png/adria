@@ -50,3 +50,16 @@ Départ : `adria-core` 7015a1c (0.22.5 + G0.1), production observée 0.22.5 dém
   d'identité fiable), sauvegarde OMEGA planifiée (pas de rotation : disque), ingress strict, restauration live.
 - Prochaine étape : renseigner `omega_identites` (user_id HA de chaque adulte) puis activer progressivement
   `omega_apprentissage`, `omega_anticipation`, et le conseil avec plafonds.
+
+## OMEGA 0.25.0 Intelligence — candidat
+
+Base comparée à GitHub `6fca2c3`, Home Assistant 0.23.2 et archive renforcée (697 tests reproduits).
+Interface privée OMEGA dans Ingress, BRAIN local, historique court, briefing 3×8, apprentissage, conseil public borné, diagnostic de maintenance et atelier de développement isolé. Voir [journal et preuves](OMEGA_025_RELEASE.md). Le déploiement dépend d’une validation Supervisor et d’une restauration réelle répétée hors production.
+
+## OMEGA 0.25.1 — candidat pour pilote isolé
+
+Reprise depuis l’archive cumulative 0.25.0 dont l’empreinte a été vérifiée. Le paquet 0.25.1 évoqué précédemment n’était pas récupérable. Les corrections connues ont été reproduites à partir du code disponible.
+
+- `app/bundle_media.py`, `memory_bundle.py`, `resilience_gate.py`, `resilience_cli.py` et `migration_rehearsal.py` réunissent les bases et les médias ADRIA pour la restauration hors ligne. Les tests couvrent les empreintes, les répertoires vides, l’absence déclarée de la base OMEGA, son journal orphelin et Frigate hors périmètre.
+- `app/omega_ingress.py` conserve les quarts qui débordent sur la fenêtre d’agenda et trie les répétitions d’heure en UTC. Les tests exercent également la lecture du quart pendant une panne d’agenda.
+- Les résultats et les contrôles de mise en service sont dans [la note 0.25.1](OMEGA_0251_RELEASE.md). Dernière lecture de la production le 2 décembre 2026 : 0.23.2. La prochaine étape est un pilote sur un Supervisor distinct et une répétition avec une vraie copie isolée.

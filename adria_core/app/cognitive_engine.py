@@ -30,6 +30,11 @@ def normaliser_reponse(value: object) -> dict:
         return {}
     refs = value.get('preuves')
     refs = list(dict.fromkeys(r for r in refs[:32] if isinstance(r, str) and re.fullmatch(r'[MO][1-9][0-9]{0,3}', r))) if isinstance(refs, list) else []
-    return {'action': 'repondre', 'type': 'general' if value.get('type') == 'general' else 'maison',
-            'reponse': texte[:4000], 'preuves': refs,
-            'proposition': value.get('proposition') if isinstance(value.get('proposition'), (str, dict)) else None}
+    result = {'action': 'repondre', 'type': 'general' if value.get('type') == 'general' else 'maison',
+              'reponse': texte[:4000], 'preuves': refs,
+              'proposition': value.get('proposition') if isinstance(value.get('proposition'), (str, dict)) else None}
+    steps = value.get('plan')
+    if isinstance(steps, list):
+        result['plan'] = [step.strip()[:160] for step in steps[:5]
+                          if isinstance(step, str) and step.strip() and step.isprintable()]
+    return result

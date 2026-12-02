@@ -195,6 +195,14 @@ class AgentMaintenance:
         except Exception as e:
             LOG.warning("Etat maintenance non publié : %s", e)
 
+    def suggestions_reparation(self, now: datetime) -> dict:
+        history = self._lire("omega_diagnostic_history", [])
+        if not isinstance(history, list) or not history or not isinstance(history[-1], dict):
+            return {"dernier_diagnostic": None, "propositions": []}
+        latest = history[-1]
+        _, advice = update_diagnostics(history, latest, now)
+        return {"dernier_diagnostic": latest.get("quand"), "propositions": advice}
+
     async def diagnostic(self, data: dict | None = None) -> dict:
         data = data or {}
         essai = str(data.get("essai")).lower() == "true"

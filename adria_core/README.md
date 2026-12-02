@@ -1,4 +1,4 @@
-# ADRIA Core (v0.23.2)
+# ADRIA Core (v0.25.1)
 
 **Règle permanente : le Core n'efface jamais une ligne** (test automatique : aucun DELETE/DROP/TRUNCATE dans le code).
 
@@ -6,6 +6,13 @@ Cerveau d'ADRIA hors de Home Assistant : mémoire longue (SQLite + recherche par
 routeur IA, carnet de bord, purges des listes HA, consolidation de nuit, formulaires PDF, courriers et
 échéances, papiers, budget, menus, devoirs, maintenance, habitudes, procédures, journal erreur → correction
 et bus MCP en lecture seule.
+
+## Nouveau en 0.25.1 — répétition hors ligne des sauvegardes ADRIA
+
+L'outil `resilience_cli.py` peut réunir les bases SQLite et les quatre dossiers ADRIA
+autorisés de `/media` dans un paquet vérifié. La répétition crée un dossier isolé et
+signale les dossiers absents et le statut de la base OMEGA. Voir le
+[guide de restauration](../docs/omega/RESTAURATION.md).
 
 ## Nouveau en 0.23.2 — « Mon passé » sans journal d'appels
 

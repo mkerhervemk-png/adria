@@ -71,3 +71,34 @@ def test_restore_extra_directory(manager):
     path = manager.create()
     (path / 'frigate').mkdir()
     assert not manager.verify(path)
+
+
+def test_media_manifest_is_included_in_source_comparison(tmp_path):
+    from backup_manager import inventory
+    p = tmp_path / 'manifest.json'
+    p.write_text('first')
+    before = inventory(tmp_path, exclude_manifest=False)
+    p.write_text('second')
+    assert before != inventory(tmp_path, exclude_manifest=False)
+    assert inventory(tmp_path) == {}
+
+
+def test_primary_wal_snapshot_is_standalone(tmp_path):
+    import sqlite3
+    from contextlib import contextmanager, closing
+    from types import SimpleNamespace
+    from backup_manager import BackupManager
+    @contextmanager
+    def lock():
+        yield True
+    with closing(sqlite3.connect(tmp_path / 'live.db')) as db:
+        db.execute('PRAGMA journal_mode=WAL')
+        db.execute('CREATE TABLE sample(x)')
+        db.execute('INSERT INTO sample VALUES (42)')
+        db.commit()
+        manager = BackupManager(SimpleNamespace(db=db), SimpleNamespace(verrou=lock), tmp_path / 'media', tmp_path / 'backup')
+        path = manager.create()
+        assert manager.verify(path)
+        assert not (path / 'memory.db-wal').exists()
+        with closing(sqlite3.connect((path / 'memory.db').as_uri() + '?mode=ro&immutable=1', uri=True)) as copy:
+            assert copy.execute('SELECT x FROM sample').fetchall() == [(42,)]

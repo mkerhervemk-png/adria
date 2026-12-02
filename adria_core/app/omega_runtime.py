@@ -17,6 +17,8 @@ Tout est ÉTEINT par défaut (options de l'appli). Rien n'élargit un droit exis
 from __future__ import annotations
 
 import logging
+import re
+from collections import Counter
 from contextvars import ContextVar
 from datetime import datetime, timedelta
 
@@ -43,21 +45,33 @@ class Identites:
 
     def __init__(self, entrees) -> None:
         self._table: dict[str, tuple[str, str]] = {}
+        self.quarts: dict[str, str] = {}
+        self.agendas: dict[str, str] = {}
         for e in entrees if isinstance(entrees, list) else []:
             if not isinstance(e, dict):
                 continue
             uid, nom, role = (str(e.get(k) or "").strip() for k in ("ha_user_id", "nom", "role"))
             if uid and nom and len(uid) <= 64 and len(nom) <= 200 and role in ROLES and uid not in self._table:
                 self._table[uid] = (nom, ROLES[role])
+                entity = e.get("entite_quart")
+                if isinstance(entity, str) and re.fullmatch(r"input_select\.[a-z0-9_]+", entity):
+                    self.quarts[uid] = entity
+                calendar = e.get("agenda_briefing")
+                if isinstance(calendar, str) and re.fullmatch(r"calendar\.[a-z0-9_]+", calendar):
+                    self.agendas[uid] = calendar
+        self._owners = Counter(name.casefold() for name, _ in self._table.values())
 
     def __len__(self) -> int:
         return len(self._table)
 
-    def depuis_contexte(self, contexte) -> tuple[str, str] | None:
+    def depuis_contexte(self, contexte, *, prive=False) -> tuple[str, str] | None:
         if not isinstance(contexte, dict):
             return None
         uid = contexte.get("user_id")
-        return self._table.get(uid) if isinstance(uid, str) else None
+        identity = self._table.get(uid) if isinstance(uid, str) else None
+        if prive and identity and self._owners[identity[0].casefold()] != 1:
+            return None
+        return identity
 
 
 def _entier_positif(v) -> int | None:
@@ -148,11 +162,11 @@ class OmegaRuntime:
                 self.fournisseurs)
         return res
 
-    def candidats(self, owner: str) -> list[Candidate]:
+    def candidats(self, owner: str, *, maintenant=None) -> list[Candidate]:
         """Échéances réelles du Core (abonnements, garanties) pour aujourd'hui. Lecture seule."""
         from notifs import FUSEAU
         import suivis as S
-        maintenant = datetime.now(FUSEAU)
+        maintenant = maintenant or datetime.now(FUSEAU)
         jour = maintenant.date()
         sv = getattr(self.core, "suivis", None)
         if sv is None:
