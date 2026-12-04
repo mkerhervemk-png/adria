@@ -71,7 +71,7 @@ API = "http://supervisor/core/api"
 WS = "ws://supervisor/core/websocket"
 OPTIONS = "/data/options.json"
 BASE = "/data/adria_core.db"
-VERSION = "0.26.0"
+VERSION = "0.26.1"
 BASE_OMEGA = "/data/adria_omega.db"  # 0.23.0 : journal F08 + budget du conseil, séparés de la mémoire
 
 

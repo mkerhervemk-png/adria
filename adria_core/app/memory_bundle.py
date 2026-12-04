@@ -12,7 +12,8 @@ from secondary_restore import verify, digest, prepare
 from memory_continuity import compare
 
 
-def create(primary_snapshot, data_dir, destination, *, media=None, secondary_absent=None):
+def create(primary_snapshot, data_dir, destination, *, media=None, secondary_absent=None,
+           archive_dossier=None, uncovered_path=None):
     """Use a verified historical snapshot and a quiescent secondary source."""
     primary, target = Path(primary_snapshot), Path(destination)
     if target.exists() or target.is_symlink():
@@ -26,6 +27,14 @@ def create(primary_snapshot, data_dir, destination, *, media=None, secondary_abs
             raise ValueError('destination inside ADRIA media source')
     elif secondary_absent is True:
         raise ValueError('media source required when recording secondary database absence')
+    if archive_dossier is not None and media is None:
+        raise ValueError('media source required when recording archive_dossier')
+    if uncovered_path is not None and archive_dossier is None:
+        raise ValueError('archive_dossier required with --uncovered-path')
+    archive = bundle_media.archive_path(archive_dossier) if archive_dossier is not None else None
+    uncovered = bundle_media.archive_path(uncovered_path) if uncovered_path is not None else None
+    if archive is not None:
+        bundle_media.check_archive_acknowledgment(archive, uncovered)
     stage = Path(tempfile.mkdtemp(prefix='.bundle-', dir=target.parent))
     try:
         # SQLite backup includes committed WAL pages, unlike a raw file copy.
@@ -49,6 +58,9 @@ def create(primary_snapshot, data_dir, destination, *, media=None, secondary_abs
         if media is not None:
             manifest.update(schema=2, secondary_absent=bool(secondary['missing']),
                             media=bundle_media.capture(media, stage / 'media'))
+            if archive is not None:
+                manifest['archive_dossier'] = bundle_media.describe_archive(
+                    archive, manifest['media'], uncovered_path=uncovered)
         (stage / 'manifest.json').write_text(json.dumps(manifest), encoding='utf-8')
         target.mkdir(mode=0o700)
         try:
@@ -87,6 +99,14 @@ def validate(root, expected):
             raise ValueError('inconsistent secondary database inventory')
         if bundle_media.describe(root / 'media') != data['media']:
             raise ValueError('invalid ADRIA media inventory or checksum')
+        if 'archive_dossier' in data:
+            archive = data['archive_dossier']
+            if not isinstance(archive, dict):
+                raise ValueError('invalid archive_dossier inventory')
+            path = bundle_media.archive_path(archive.get('path'))
+            uncovered = path if archive.get('status') == 'uncovered' else None
+            if bundle_media.describe_archive(path, data['media'], uncovered_path=uncovered) != archive:
+                raise ValueError('inconsistent archive_dossier inventory')
     return data
 
 

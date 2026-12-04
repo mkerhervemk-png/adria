@@ -1,8 +1,44 @@
 """Capture and verify the ADRIA media directories in an offline bundle."""
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import shutil
 
 from backup_manager import ALLOW, inventory
+
+
+def archive_path(value):
+    if not isinstance(value, str) or not value or "\x00" in value:
+        raise ValueError('invalid archive_dossier')
+    path = PurePosixPath(value)
+    if path.anchor != '/' or '..' in path.parts:
+        raise ValueError('archive_dossier must be an absolute path without parent traversal')
+    return path
+
+
+def archive_media_name(path):
+    relative = path.parts[2:]
+    if path.parts[1:2] == ('media',) and relative and relative[0] in ALLOW:
+        return '/'.join(relative)
+    return None
+
+
+def check_archive_acknowledgment(path, uncovered_path):
+    if archive_media_name(path) is not None:
+        if uncovered_path is not None:
+            raise ValueError('--uncovered-path does not match an uncovered archive_dossier')
+    elif uncovered_path != path:
+        raise ValueError(f'archive_dossier {path} is outside the ADRIA media allowlist; '
+                          'declare it with --uncovered-path and back it up separately')
+
+
+def describe_archive(path, media, *, uncovered_path=None):
+    check_archive_acknowledgment(path, uncovered_path)
+    name = archive_media_name(path)
+    status = 'uncovered'
+    if name is not None:
+        if any(name == file or name.startswith(file + '/') for file in media['files']):
+            raise ValueError('archive_dossier is not a directory')
+        status = 'captured' if name in media['directories'] else 'absent'
+    return {'path': str(path), 'status': status}
 
 
 def _tree(root):

@@ -32,13 +32,15 @@ def test_cli_rehearses_both_databases_and_media(tmp_path, inputs, media, capsys)
         db.commit()
     bundle, target = tmp_path / 'bundle', tmp_path / 'restored'
     assert main(['capture', str(primary), str(data), str(bundle),
-                 '--writers-stopped', '--media', str(media)]) == 0
+                 '--writers-stopped', '--media', str(media),
+                 '--archive-dossier', '/media/adria_documents/empty']) == 0
     checksum = json.loads(capsys.readouterr().out)['manifest_sha256']
-    assert main(['verify', str(bundle), checksum, '--require-media']) == 0
+    assert main(['verify', str(bundle), checksum, '--require-media', '--require-archive']) == 0
     report = json.loads(capsys.readouterr().out)
     assert report['media_missing'] == []
     assert report['media_files'] == 4
     assert report['omega_database'] == 'captured'
+    assert report['archive_dossier'] == {'path': '/media/adria_documents/empty', 'status': 'captured'}
     assert main(['rehearse', str(bundle), checksum, str(target), '--require-media']) == 0
     report = json.loads(capsys.readouterr().out)
     assert report['preserved'] and report['media_inventoried']
@@ -90,13 +92,15 @@ def test_absences_are_reported_and_require_explicit_opt_in(tmp_path, inputs, med
         capture(*inputs, bundle, writers_stopped=True, media=media)
     assert not bundle.exists()
     assert main(['capture', str(primary), str(data), str(bundle), '--writers-stopped',
-                 '--media', str(media), '--expect-no-omega-db']) == 0
+                 '--media', str(media), '--expect-no-omega-db',
+                 '--archive-dossier', '/media/adria_core_ancres']) == 0
     checksum = json.loads(capsys.readouterr().out)['manifest_sha256']
     restored = tmp_path / 'restored'
     assert main(['rehearse', str(bundle), checksum, str(restored), '--require-media']) == 0
     report = json.loads(capsys.readouterr().out)
     assert report['omega_database'] == 'absent'
     assert report['media_missing'] == ['adria_core_ancres']
+    assert report['archive_dossier']['status'] == 'absent'
     assert not (restored / 'secondary' / 'adria_omega.db').exists()
 
 
@@ -115,4 +119,56 @@ def test_missing_database_with_orphaned_wal_is_not_a_valid_absence(tmp_path, inp
     bundle = tmp_path / 'bundle'
     with pytest.raises(ValueError, match='journal without a database'):
         capture(*inputs, bundle, writers_stopped=True, media=media, expect_no_omega_db=True)
+    assert not bundle.exists()
+
+
+def test_cli_refuses_unaccounted_archive_and_records_acknowledged_exclusion(
+    tmp_path, inputs, media, capsys,
+):
+    archive = '/media/adria_archives_personnalisees'
+    custom = media / 'adria_archives_personnalisees'
+    custom.mkdir()
+    (custom / 'archive.txt').write_text('archive synthétique', encoding='utf-8')
+    options = tmp_path / 'options.json'
+    options.write_text(json.dumps({'archive_dossier': archive, 'private': 'synthetic secret'}))
+    bundle = tmp_path / 'bundle'
+    command = ['capture', *map(str, inputs), str(bundle), '--writers-stopped', '--media', str(media)]
+    with pytest.raises(SystemExit):
+        main(command)
+    assert '--media requires slot options.json' in capsys.readouterr().err
+    with pytest.raises(SystemExit):
+        main(command + ['--options', str(options)])
+    assert 'outside the ADRIA media allowlist' in capsys.readouterr().err
+    with pytest.raises(SystemExit):
+        main(command + ['--options', str(options), '--uncovered-path', '/media/frigate'])
+    assert not bundle.exists()
+    capsys.readouterr()
+
+    assert main(command + ['--options', str(options), '--uncovered-path', archive]) == 0
+    checksum = json.loads(capsys.readouterr().out)['manifest_sha256']
+    restored = tmp_path / 'restored'
+    assert main(['rehearse', str(bundle), checksum, str(restored), '--require-media']) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report['media_missing'] == []
+    assert report['archive_dossier'] == {'path': archive, 'status': 'uncovered'}
+    with pytest.raises(ValueError, match='not captured'):
+        check_complete(bundle, checksum, require_archive=True)
+    assert not (restored / 'media' / custom.name).exists()
+    assert 'synthetic secret' not in (bundle / 'manifest.json').read_text()
+
+
+def test_existing_media_bundle_reports_configuration_as_unverified(tmp_path, inputs, media, capsys):
+    bundle = tmp_path / 'historical'
+    checksum = capture(*inputs, bundle, writers_stopped=True, media=media)
+    assert main(['verify', str(bundle), checksum, '--require-media']) == 0
+    assert json.loads(capsys.readouterr().out)['archive_dossier'] == {'status': 'unverified'}
+
+
+@pytest.mark.parametrize('path', ['/media/adria_documents/document.txt',
+                                  '/media/adria_documents/document.txt/child',
+                                  '/media/adria_documents/../frigate'])
+def test_invalid_configured_archive_path(tmp_path, inputs, media, path):
+    bundle = tmp_path / 'bundle'
+    with pytest.raises(ValueError, match='archive_dossier'):
+        capture(*inputs, bundle, writers_stopped=True, media=media, archive_dossier=path)
     assert not bundle.exists()

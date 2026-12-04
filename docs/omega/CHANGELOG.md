@@ -1,5 +1,10 @@
 # Journal des modifications OMEGA
 
+## 0.26.1
+
+- Sauvegarde hors ligne : le manifeste atteste `archive_dossier` (`captured`, `absent` ou `uncovered`). Nouvelle option `--require-archive` pour `verify` et `rehearse`. Avec `--media`, la capture exige une source de configuration (`options.json` de la copie, `--options` ou `--archive-dossier`) ; un `options.json` illisible bloque la capture. Les anciens paquets restent lisibles (`unverified`).
+- Aucun changement de BRAIN, de la voix ni de la passerelle d'action.
+
 ## 0.26.0
 
 - Passerelle d'action validée (`omega_actions`, éteinte par défaut) : proposition par une personne vérifiée, accord d'un admin vérifié lié à l'empreinte, usage unique, 5 min, Guardian avant exécution, résultat vérifié, retour arrière unique (1 h), suspension après 2 incidents en 7 jours. Accord par événement, panel OMEGA ou notification à boutons (`omega_actions_notifier`).
