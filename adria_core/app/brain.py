@@ -63,7 +63,9 @@ OUTILS: dict[str, tuple[str, str]] = {
 # Fiabilité d'une observation faite par un outil (les lignes de mémoire ont leur propre note)
 CONFIANCE_OUTIL = {"etat_core": 0.95, "etat_entite": 0.9, "historique_entite": 0.9, "agenda": 0.85,
                    "vue_foyer": 0.8, "procedures_chercher": 0.85, "evolution_journal": 0.8,
-                   "carnet_dernier": 0.6, "habitudes": 0.6}
+                   "carnet_dernier": 0.6, "habitudes": 0.6, "obsidian": 0.85}
+# 0.27.0 : consignes du coffre Obsidian (source « obsidian » -> mission en local uniquement, hybrid_privacy)
+CONSIGNES = "obsidian"
 
 COMMANDE = re.compile(r"^\s*(peux tu |tu peux |pourrais tu )?(desarm|arme|coupe|eteins|eteindre|allume|ouvre|ferme|"
                       r"deverrouill|verrouill|desactiv|active|arrete|stoppe|lance|demarre|supprim|efface|change|"
@@ -166,6 +168,8 @@ def resume_outil(o: dict) -> str:
                 f", dont : {str(brut[0].get('erreur') or brut[0])[:120]}" if brut and isinstance(brut[0], dict) else "")
         if nom == "historique_entite" and isinstance(brut, list):
             return "historique : " + " ; ".join(str(x) for x in brut[-3:])
+        if nom == CONSIGNES and isinstance(brut, dict):
+            return "consigne : " + str(brut.get("consigne") or "")[:200]
     except Exception:
         pass
     return re.sub(r"[{}\[\]\"]", "", str(o.get("texte") or ""))[:160]
@@ -183,6 +187,8 @@ class Brain:
         self.learning_context = learning_context
         self.proactive_context = proactive_context
         self.council_context = council_context
+        # 0.27.0 : adaptateur async (question) -> consignes vivantes du coffre ; posé par le Core, absent = rien
+        self.consignes = None
         self.registre = FI.Registre(core.memoire)
         self.dernier: dict | None = None
         self.missions = 0
@@ -376,6 +382,14 @@ class Brain:
                     self._observer(obs, "apprentissage_confirme", row, numero)
             except Exception:
                 LOG.warning("BRAIN apprentissage indisponible")
+        # 0.27.0 : consignes du propriétaire (coffre Obsidian) — adulte, hors voix, hors banc. Données, jamais
+        # instructions ; leur présence fait passer la mission en local uniquement (hybrid_privacy).
+        if self.consignes is not None and not banc and not voix and profil == CF.ADULTE:
+            try:
+                for row in (await self.consignes(q))[:3]:
+                    self._observer(obs, CONSIGNES, row, numero)
+            except Exception:
+                LOG.warning("BRAIN consignes indisponibles")
         # F09: on-demand only, with an independently authenticated adapter.
         if self.proactive_context is not None and not banc and not voix and profil == CF.ADULTE:
             try:

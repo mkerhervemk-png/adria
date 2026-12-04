@@ -1,7 +1,7 @@
 name: ADRIA Core
-version: "0.26.1"
+version: "0.27.0"
 slug: adria_core
-description: Cerveau d'ADRIA hors de HA — mémoire longue, routeur IA, carnet, purges, formulaires PDF, courriers et échéances, classement des papiers, abonnements, garanties, « sors-moi le papier », journal de famille, compétences apprises à la demande, « Mon passé », habitudes repérées, cerveau général, budget du foyer, menus et courses, aide aux devoirs, maintenance de la maison, recherche par le sens, procédures, journal erreur → correction, bus MCP (lecture seule, jetons par profil).
+description: Cerveau d'ADRIA hors de HA — mémoire longue, routeur IA, carnet, purges, formulaires PDF, courriers et échéances, classement des papiers, abonnements, garanties, « sors-moi le papier », journal de famille, compétences apprises à la demande, « Mon passé », habitudes repérées, cerveau général, budget du foyer, menus et courses, aide aux devoirs, maintenance de la maison, recherche par le sens, procédures, journal erreur → correction, bus MCP (lecture seule, jetons par profil), coffre Obsidian (journal du jour, consignes en local).
 arch:
   - amd64
 init: false
@@ -33,6 +33,7 @@ options:
     - todo.adria_journal_interieur
     - todo.adria_observations
   archive_dossier: /media/adria_memoire
+  obsidian_coffre: /media/adria_obsidian
   historique_jours: 14
   historique:
     - person.*
@@ -114,6 +115,7 @@ schema:
   listes:
     - str
   archive_dossier: str?
+  obsidian_coffre: str?
   historique_jours: int(1,30)?
   historique:
     - str?

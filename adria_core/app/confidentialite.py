@@ -78,14 +78,29 @@ def sources_configurees(opts: dict, cle: str):
     return valeur
 
 
+# 0.27.0 : sources qu'aucune option ne peut ouvrir aux profils restreints (consignes du coffre Obsidian).
+JAMAIS_RESTREINTS = ("obsidian",)
+
+
+def _sans_jamais(sources, cle: str) -> tuple:
+    refusees = [s for s in sources if s in JAMAIS_RESTREINTS]
+    if refusees:
+        import logging
+        logging.getLogger("adria_core").error("Option %s : %s refusée (réservée aux adultes)", cle, refusees)
+    return tuple(s for s in sources if s not in JAMAIS_RESTREINTS)
+
+
 class Politique:
     """`memoire` fournit `db` (sqlite3)."""
 
     def __init__(self, memoire, sources_enfant: list[str] | None = None,
                  sources_inconnu: list[str] | None = None):
         self.memoire = memoire
-        self.autorisees = {ENFANT: tuple(sources_enfant) if sources_enfant is not None else SOURCES_ENFANT,
-                           INCONNU: tuple(sources_inconnu) if sources_inconnu is not None else SOURCES_INCONNU}
+        self.autorisees = {
+            ENFANT: _sans_jamais(sources_enfant if sources_enfant is not None else SOURCES_ENFANT,
+                                 "memoire_sources_enfant"),
+            INCONNU: _sans_jamais(sources_inconnu if sources_inconnu is not None else SOURCES_INCONNU,
+                                  "memoire_sources_inconnu")}
 
     def verifier(self, profil) -> str:
         p = normaliser_profil(profil)
