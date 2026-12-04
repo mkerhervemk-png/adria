@@ -7,6 +7,8 @@ def local_required(data: dict, observations: list[dict]) -> bool:
         return True
     for row in observations:
         source = str(row.get('source') or '').casefold()
-        if source in {'apprentissage_confirme', 'briefing_proactif', 'adria_memoire_perso', 'archive/memoire_perso'}:
+        # 0.27.0 : `obsidian` = consignes écrites par le propriétaire dans son coffre (local uniquement)
+        if source in {'apprentissage_confirme', 'briefing_proactif', 'adria_memoire_perso', 'archive/memoire_perso',
+                      'obsidian'}:
             return True
     return False

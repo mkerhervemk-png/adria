@@ -34,6 +34,7 @@ from guardian import Guardian
 from strict_ingress import prepare_event
 from backup_runtime import BackupRuntime
 import omega_runtime as OM
+import obsidian as OB
 import action_gateway as AG
 import voice_ingress as VX
 from habitudes import AgentHabitudes
@@ -71,8 +72,9 @@ API = "http://supervisor/core/api"
 WS = "ws://supervisor/core/websocket"
 OPTIONS = "/data/options.json"
 BASE = "/data/adria_core.db"
-VERSION = "0.26.1"
+VERSION = "0.27.0"
 BASE_OMEGA = "/data/adria_omega.db"  # 0.23.0 : journal F08 + budget du conseil, séparés de la mémoire
+BASE_OBSIDIAN = "/data/adria_obsidian.db"  # 0.27.0 : consignes du coffre Obsidian, séparées de la mémoire
 
 
 def lire_options() -> dict:
@@ -190,6 +192,15 @@ class Core:
             LOG.exception("OMEGA indisponible : BRAIN continue sans adaptateurs")
             self.omega = OM.OmegaRuntime(self, {}, BASE_OMEGA)
         self.brain = BR.Brain(self, self.guardian, **self.omega.adaptateurs())
+        # 0.27.0 : coffre Obsidian (journal écrit par le Core, consignes du propriétaire), éteint par défaut
+        try:
+            self.obsidian = OB.Obsidian(self, opts, BASE_OBSIDIAN, sens_classe=lambda base: Sens(
+                base, self.ollama_url, opts.get("sens_modele") or SE.MODELE,
+                float(opts.get("sens_seuil") or SE.SEUIL), lot=opts.get("sens_lot_indexation", SE.LOT)))
+            self.brain.consignes = self.obsidian.contexte_brain
+        except Exception:
+            LOG.exception("Coffre Obsidian indisponible : le Core continue sans lui")
+            self.obsidian = None
         self.strict_event_ingress = opts.get("omega_strict_event_ingress", False) is True
         self.omega_prive = opts.get("omega_ingress_prive") is True
         # 0.26.0 : voix raccordée (éteinte par défaut ; une voix n'est jamais une identité)
@@ -539,6 +550,12 @@ class Core:
     async def nuit(self) -> None:
         """03h30 : recopie d'abord, puis purge des listes HA si l'interrupteur est ON."""
         await self.synchroniser()
+        obsidian = getattr(self, "obsidian", None)
+        if obsidian is not None:  # 0.27.0 : jours manqués du journal, relecture complète des consignes
+            try:
+                await obsidian.nuit()
+            except Exception:
+                LOG.exception("Coffre Obsidian (nuit)")
         if await self.etat("input_boolean.adria_core_purge") == "on":
             await self.purger()
         try:  # calcul des habitudes (0 IA), visible dans sensor.adria_core_habitudes
@@ -587,9 +604,17 @@ class Core:
     async def bilan_dimanche(self, data: dict | None = None) -> None:
         """Lot AA1 : un seul bilan du dimanche 19h45 (ou événement adria_core_bilan_envoyer {essai})."""
         try:
-            await self.bilan.envoyer(data)
+            res = await self.bilan.envoyer(data)
         except Exception:
             LOG.exception("Bilan du dimanche")
+            return
+        obsidian = getattr(self, "obsidian", None)
+        if obsidian is not None and res and res.get("texte") and not res.get("essai"):
+            try:  # 0.27.0 : le bilan rejoint le coffre (une fois, jamais réécrit)
+                await obsidian.ecrire_bilan(res["texte"])
+                await obsidian.publier()
+            except Exception:
+                LOG.exception("Coffre Obsidian (bilan)")
 
     async def habitudes_dimanche(self, data: dict | None = None) -> None:
         data = data or {}
@@ -807,6 +832,20 @@ class Core:
         except Exception:
             pass
         await self.publier_etat()
+        # 0.27.0 : note du jour dans le coffre juste après un carnet réussi ; sinon la nuit la rattrape
+        obsidian = getattr(self, "obsidian", None)
+        if obsidian is not None and not essai and res.get("ok"):
+            try:
+                await obsidian.ecrire_jour()
+                await obsidian.publier()
+            except Exception:
+                LOG.exception("Coffre Obsidian (note du jour)")
+
+    async def obsidian_evenement(self, data: dict) -> dict:
+        obsidian = getattr(self, "obsidian", None)
+        if obsidian is None:
+            return {"ok": False, "refus": "coffre_indisponible"}
+        return await obsidian.evenement(data)
 
     # --- lots S1 / PR1 / E1 / BUS1 (19/11) --------------------------------------------
     async def indexer_sens(self, forcer: bool = False, max_lignes: int = 50000) -> None:
@@ -884,13 +923,18 @@ class Core:
     async def publier_evolution(self) -> None:
         await self.publier_capteur(EV.CAPTEUR, self.evolution.etat())
 
+    async def publier_obsidian(self) -> None:
+        obsidian = getattr(self, "obsidian", None)
+        if obsidian is not None:
+            await obsidian.publier()
+
     async def publier_tout(self) -> None:
         """Après un redémarrage de HA : republier tous les capteurs du Core."""
         await asyncio.sleep(20)
         for f in (self.publier_etat, self.publier_etat_ia, self.publier_etat_formulaires, self.publier_suivis,
                   self.publier_budget, self.devoirs.publier, self.habitudes.publier, self.maintenance.publier,
                   self.analyse.publier, self.veille.publier, self.famille.publier, self.monde.publier, self.notifs.publier,
-                  self.publier_evolution, self.publier_omega):
+                  self.publier_evolution, self.publier_omega, self.publier_obsidian):
             try:
                 await f()
             except Exception as e:
@@ -985,7 +1029,8 @@ class Core:
                 "sens": self.sens.indexation or self.sens.stats(), "ia_24h": self.memoire.stats_ia(86400),
                 "erreurs_ouvertes": len(self.evolution.lister("ouverte", 100)),
                 "procedures": len(self.procedures.toutes()),
-                "guardian": self.guardian.stats(), "brain": (self.brain.dernier or {}).get("statut")}
+                "guardian": self.guardian.stats(), "brain": (self.brain.dernier or {}).get("statut"),
+                "obsidian": self.obsidian.resume() if getattr(self, "obsidian", None) is not None else None}
 
     async def ecouter(self) -> None:
         """Ecoute les événements ; se reconnecte seul en cas de coupure."""
@@ -1012,6 +1057,7 @@ class Core:
                                              "adria_core_bilan", "adria_core_bilan_envoyer", "adria_core_famille",
                                              "adria_core_monde", "adria_core_brain", "adria_core_banc",
                                              "adria_core_contradiction", OM.EVENEMENT, AG.EVENEMENT,
+                                             OB.EVENEMENT,
                                              "call_service",
                                              "mobile_app_notification_action"), 1):
                         await ws.send_json({"id": i, "type": "subscribe_events", "event_type": evt})
@@ -1125,6 +1171,9 @@ class Core:
                             asyncio.create_task(self.lancer_banc(e.get("data", {})))
                         elif e["event_type"] == "adria_core_synchroniser":
                             asyncio.create_task(self.synchroniser())
+                        elif e["event_type"] == OB.EVENEMENT:
+                            asyncio.create_task(self.repondre_evenement(
+                                OB.EVENEMENT + "_resultat", self.obsidian_evenement(e.get("data", {}))))
             except Exception as e:
                 LOG.warning("Connexion perdue (%s), nouvel essai dans %s s", e, attente)
             await asyncio.sleep(attente)
@@ -1161,6 +1210,8 @@ class Core:
             except Exception:
                 LOG.exception("Page formulaires")
             self.sens.session = session
+            if self.obsidian is not None:
+                self.obsidian.session = session
             try:  # révision 6 : sonde du registre d'ancrage (n'écrit aucune entrée)
                 sonde = self.registre.sonde()
                 (LOG.info if sonde["accessible"] else LOG.warning)("Registre d'ancrage : %s", sonde)
@@ -1182,7 +1233,10 @@ class Core:
             await self.reprendre_procedures()
             await self.publier_evolution()
             asyncio.create_task(self.indexer_sens(max_lignes=500))
-            await asyncio.gather(self.ecouter(), self.battement(), self.planifier(),
+            if self.obsidian is not None:  # 0.27.0 : jours manqués, première lecture des consignes
+                asyncio.create_task(self.obsidian.demarrage())
+            await asyncio.gather(*((self.obsidian.boucle(),) if self.obsidian is not None else ()),
+                                 self.ecouter(), self.battement(), self.planifier(),
                                  self.planifier(self.heure_carnet, self.faire_carnet),
                                  self.planifier(self.heure_consolidation, self.consolider),
                                  self.formulaires.surveiller(), self.courriers.surveiller(),

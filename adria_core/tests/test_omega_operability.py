@@ -26,13 +26,17 @@ def test_candidate_reopens_a_historical_database_without_losing_rows(tmp_path, m
     shutil.copyfile(fixture, copy)
     monkeypatch.setattr(main, "BASE", str(copy))
     monkeypatch.setattr(main, "BASE_OMEGA", str(tmp_path / "adria_omega.db"))
+    monkeypatch.setattr(main, "BASE_OBSIDIAN", str(tmp_path / "adria_obsidian.db"))
     monkeypatch.setattr(main, "lire_options", lambda: {})
     core = main.Core()
     try:
-        assert core.version == "0.26.1"
+        assert core.version == "0.27.0"
         assert compare(fixture, copy)["preserved"]
         assert not core.omega_prive and not core.backup_runtime.enabled
         assert not (tmp_path / "adria_omega.db").exists()
+        # 0.27.0 : coffre Obsidian présent mais éteint -> aucune base des consignes créée
+        assert core.obsidian is not None and core.obsidian.coffre == "/media/adria_obsidian"
+        assert not (tmp_path / "adria_obsidian.db").exists()
     finally:
         core.memoire.db.close()
 

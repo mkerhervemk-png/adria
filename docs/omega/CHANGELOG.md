@@ -1,5 +1,14 @@
 # Journal des modifications OMEGA
 
+## 0.27.0
+
+- Coffre Obsidian (`app/obsidian.py`, éteint par défaut). Option `obsidian_coffre` (défaut `/media/adria_obsidian`), refusée hors de `/media`, avec `..`, ou croisant un dossier ADRIA ou l'archive.
+- Écriture (`input_boolean.adria_core_obsidian_journal`) : note du jour dans `ADRIA/Journal/` après un carnet réussi (carnet, arrivées et départs `person.*` sans zone, journée des enfants, souvenirs, journal intérieur ; aucune ligne de santé ni de sécurité), bilan du dimanche dans `ADRIA/Bilans/`. Jamais d'écrasement ; rattrapage de 7 jours au démarrage et la nuit.
+- Lecture (`input_boolean.adria_core_obsidian_consignes`) : `Pour ADRIA/` vers la base séparée `/data/adria_obsidian.db` ; tout ou rien, lignes vivantes, sujets interdits refusés, 200 fichiers et 64 Ko par fichier.
+- BRAIN : jusqu'à 3 consignes pour un adulte, hors voix et hors banc ; mission en local uniquement (`hybrid_privacy` : source `obsidian`), conseil coupé. `obsidian` refusée dans `memoire_sources_enfant` et `memoire_sources_inconnu`.
+- Événement `adria_core_obsidian` (`ecrire_jour`, `relire`, `etat`, avec `essai`) ; capteur `sensor.adria_core_obsidian` (états et comptes).
+- Non couvert : le paquet de restauration hors ligne n'inclut pas encore le coffre ni `/data/adria_obsidian.db`.
+
 ## 0.26.1
 
 - Sauvegarde hors ligne : le manifeste atteste `archive_dossier` (`captured`, `absent` ou `uncovered`). Nouvelle option `--require-archive` pour `verify` et `rehearse`. Avec `--media`, la capture exige une source de configuration (`options.json` de la copie, `--options` ou `--archive-dossier`) ; un `options.json` illisible bloque la capture. Les anciens paquets restent lisibles (`unverified`).

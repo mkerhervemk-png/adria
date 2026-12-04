@@ -114,3 +114,24 @@ Départ `adria-core` `6ee7beb` (0.26.0, PR #21). Production relevée le 3 décem
   `tools/measure_omega.py --rows 10000`. Image Docker et Supervisor réel non exercés ici.
 - Prochaine étape : contrôle `adria-core-tests` de la PR, fusion, sauvegarde partielle de l'appli, mise à jour hors du
   créneau de sauvegarde de nuit, vérification de `sensor.adria_core`.
+
+## 0.27.0 — coffre Obsidian : journal du jour et consignes (Claude, 4 décembre 2026, non déployé)
+
+Départ `adria-core` `8b469fa` (0.26.1). Production lue le 4 décembre (liste des applis HA) : 0.26.0, mise à jour
+0.26.1 proposée. Branche `feature/obsidian-0.27.0`. Architecture validée par Mael le 4 décembre (consignes en local
+avec Ollama, S24 synchronisé partout, heures d'arrivée et de départ dans la note du jour).
+- Fichiers : `adria_core/app/obsidian.py` (nouveau), `app/main.py` (version, branchements : carnet, bilan, nuit,
+  démarrage, boucle de 10 min, événement, capteur, `etat_core`), `app/brain.py` (consignes adulte hors voix et banc,
+  réponse de secours), `app/hybrid_privacy.py` (source `obsidian`), `app/confidentialite.py` (`JAMAIS_RESTREINTS`),
+  `config.yaml` (option `obsidian_coffre`), `README.md`, `tests/test_obsidian.py` (nouveau),
+  `tests/test_omega_operability.py` (version, aucune base créée tant que tout est éteint),
+  `.github/workflows/adria-core-tests.yml` (étape de sécurité complétée), `docs/omega/CHANGELOG.md`.
+- Tests réellement exécutés en local (Python 3.13) : 767 avant, 808 après ; Ruff (E9, F63, F7, F82).
+  Image Docker, CI GitHub et Supervisor réel non exercés ici.
+- Limites : le paquet de restauration hors ligne (`resilience_cli.py`) ne couvre pas encore le coffre ni
+  `/data/adria_obsidian.db` (l'ajouter change le format des manifestes : à faire à part, avec compatibilité des
+  anciens paquets). Recherche par le sens des consignes testée avec un faux Ollama seulement.
+- Prochaine étape : contrôle `adria-core-tests` de la PR, fusion, sauvegarde partielle de l'appli, mise à jour,
+  création des deux interrupteurs, essai `adria_core_obsidian` {action: ecrire_jour, essai: true}, puis écriture
+  allumée, consignes en dernier.
+
