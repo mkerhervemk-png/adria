@@ -1,4 +1,4 @@
-# ADRIA Core (v0.26.1)
+# ADRIA Core (v0.27.0)
 
 **Règle permanente : le Core n'efface jamais une ligne** (test automatique : aucun DELETE/DROP/TRUNCATE dans le code).
 
@@ -6,6 +6,39 @@ Cerveau d'ADRIA hors de Home Assistant : mémoire longue (SQLite + recherche par
 routeur IA, carnet de bord, purges des listes HA, consolidation de nuit, formulaires PDF, courriers et
 échéances, papiers, budget, menus, devoirs, maintenance, habitudes, procédures, journal erreur → correction
 et bus MCP en lecture seule.
+
+## Nouveau en 0.27.0 — coffre Obsidian : journal du jour et consignes du propriétaire (éteint par défaut)
+
+- **Coffre** : un dossier de `/media` (option `obsidian_coffre`, défaut `/media/adria_obsidian`), recopié sur
+  les appareils du propriétaire par Syncthing et ouvert dans Obsidian. Refusé hors de `/media`, avec `..`, dans
+  ou autour d'un dossier ADRIA existant (`adria_memoire`, `adria_documents`, `adria_formulaires`,
+  `adria_core_ancres`) ou du dossier d'archive. Aucun lien symbolique n'est suivi.
+- **Écriture** (`input_boolean.adria_core_obsidian_journal`) : le Core n'écrit que dans `ADRIA/`. Une note par
+  jour (`ADRIA/Journal/AAAA/MM/AAAA-MM-JJ.md`) juste après un carnet du soir réussi : carnet, arrivées et
+  départs de chaque personne suivie (`person.*`, sans nommer de zone), journée des enfants, souvenirs gardés,
+  journal intérieur. Aucune ligne de santé ni de sécurité. Le bilan du dimanche va dans
+  `ADRIA/Bilans/AAAA/AAAA-Sxx.md`. **Une note n'est jamais réécrite** (fichier temporaire caché, puis lien
+  sans écrasement). Les jours manqués (7 au plus) sont rattrapés au démarrage et à la synchro de nuit.
+- **Consignes** (`input_boolean.adria_core_obsidian_consignes`) : le Core relit `Pour ADRIA/` quand un fichier
+  change (contrôle toutes les 10 min), au démarrage et la nuit. Une puce, une tâche ou un paragraphe = une
+  consigne, rangée dans une **base séparée** `/data/adria_obsidian.db` (jamais dans la mémoire principale : ni
+  le bus MCP ni une version antérieure du Core ne la voient). Lecture **tout ou rien** ; seules comptent les
+  lignes revues à la dernière lecture complète (rien n'est effacé). Limites : 200 fichiers, 64 Ko par fichier.
+  Sujets interdits refusés (`confidentialite.sujet_interdit`).
+- **BRAIN** : jusqu'à 3 consignes pertinentes (mots, puis sens si `input_boolean.adria_core_sens` est ON),
+  pour un **adulte**, hors voix et hors banc. Une mission qui en contient passe **en local uniquement**
+  (`hybrid_privacy`) et le conseil multi-IA reste coupé. Une consigne est du contexte, jamais une autorisation.
+  `obsidian` ne peut pas être ouverte aux profils enfant ou inconnu (option refusée et signalée au démarrage).
+- **Événement** `adria_core_obsidian` {`action`: `ecrire_jour` (`date`, `essai`) | `relire` (`essai`) |
+  `etat`} -> `adria_core_obsidian_resultat`. En essai, rien n'est écrit.
+- **Capteur** `sensor.adria_core_obsidian` : `eteint` / `ok` / `erreur`, date de la dernière note, heure de la
+  dernière lecture, consignes actives, lignes refusées, fichiers ignorés. Aucun nom ni texte.
+- **Arrêt d'urgence** actif : ni lecture ni écriture. Interrupteurs éteints : aucun fichier créé.
+- **Retour arrière** : interrupteurs à `off` ; ou réinstaller 0.26.1, qui ignore le coffre et
+  `/data/adria_obsidian.db` (la base principale n'a aucune migration).
+- **Pas encore fait** : le coffre et la base des consignes n'entrent pas encore dans le paquet de restauration
+  hors ligne (`resilience_cli.py`). En attendant : sauvegarde complète de HA (dossier Media), sauvegarde
+  partielle de l'appli (`/data`), copies du coffre sur les appareils et versionnage Syncthing.
 
 ## Nouveau en 0.26.1 — sauvegarde : dossier d'archives attesté
 

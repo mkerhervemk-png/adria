@@ -73,7 +73,7 @@ jobs:
           tests/test_verified_context.py tests/test_learning_context.py tests/test_council_budget.py
           tests/test_omega_ingress.py tests/test_backup_runtime.py tests/test_memory_bundle.py
           tests/test_bundle_media.py tests/test_action_gateway.py tests/test_voice_ingress.py
-          tests/test_banc_o2_o5_r2.py"
+          tests/test_banc_o2_o5_r2.py tests/test_obsidian.py"
       # Dépôt entier monté : certains tests d'intégration lisent tools/ à la racine (agent_workbench).
       - name: Tous les tests + couverture
         run: >-
