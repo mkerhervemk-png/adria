@@ -1,4 +1,4 @@
-# ADRIA Core (v0.26.0)
+# ADRIA Core (v0.26.1)
 
 **Règle permanente : le Core n'efface jamais une ligne** (test automatique : aucun DELETE/DROP/TRUNCATE dans le code).
 
@@ -6,6 +6,14 @@ Cerveau d'ADRIA hors de Home Assistant : mémoire longue (SQLite + recherche par
 routeur IA, carnet de bord, purges des listes HA, consolidation de nuit, formulaires PDF, courriers et
 échéances, papiers, budget, menus, devoirs, maintenance, habitudes, procédures, journal erreur → correction
 et bus MCP en lecture seule.
+
+## Nouveau en 0.26.1 — sauvegarde : dossier d'archives attesté
+
+- Commande hors ligne `resilience_cli.py` seulement, aucun effet en marche normale. La capture inscrit
+  `archive_dossier` (lu dans `options.json`, `--options` ou `--archive-dossier`) dans le manifeste avec son état
+  `captured`, `absent` ou `uncovered`. `verify` et `rehearse --require-archive` refusent un paquet où le dossier
+  configuré n'a pas été capturé. Les anciens paquets restent lisibles (état `unverified`). Détails :
+  `docs/omega/RESTAURATION.md`.
 
 ## Nouveau en 0.26.0 — action validée, voix raccordée, carnet privé (tout éteint par défaut)
 

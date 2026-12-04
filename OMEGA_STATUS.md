@@ -99,3 +99,18 @@ Départ `150a137` (0.25.1), puis fusion de `31ca756` (0.25.2, PR #20). Productio
   poussées de la session n'en déclenchent pas (l'exécution manuelle verte sur `fb603ab` ne compte pas). Aucun contournement.
 - Prochaine étape : Mael déclenche le contrôle de la PR depuis GitHub, fusionne, met à jour l'appli, ajoute son compte `admin`
   et les options du pilote ; puis essais.
+
+## 0.26.1 — sauvegarde : dossier d'archives attesté (4 décembre 2026)
+
+Départ `adria-core` `6ee7beb` (0.26.0, PR #21). Production relevée le 3 décembre (lecture HA) : 0.26.0 installée.
+- Fichiers : `adria_core/app/bundle_media.py`, `memory_bundle.py`, `migration_rehearsal.py`, `resilience_cli.py`,
+  `resilience_gate.py`, `tests/test_bundle_media.py`, `tests/test_omega_operability.py` (version), `tools/measure_omega.py`,
+  `docs/omega/RESTAURATION.md`,
+  `docs/omega/CHANGELOG.md`, `adria_core/README.md`, `config.yaml`, `app/main.py` (version).
+- Le manifeste atteste `archive_dossier`. `--require-archive` refuse un paquet sans le dossier configuré. Code utilisé
+  par la commande hors ligne uniquement : aucun effet en marche normale.
+- Écarté de cette version : routage local élargi de BRAIN (`hybrid_privacy`). Il attend une mesure d'Ollama en production.
+- Tests réellement exécutés en local (Python 3.13) : 762 avant, 767 après, Ruff (E9, F63, F7, F82),
+  `tools/measure_omega.py --rows 10000`. Image Docker et Supervisor réel non exercés ici.
+- Prochaine étape : contrôle `adria-core-tests` de la PR, fusion, sauvegarde partielle de l'appli, mise à jour hors du
+  créneau de sauvegarde de nuit, vérification de `sensor.adria_core`.

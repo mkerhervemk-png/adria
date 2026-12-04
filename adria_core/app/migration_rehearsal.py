@@ -6,9 +6,10 @@ from memory_continuity import compare
 from secondary_restore import digest
 
 
-def rehearse(bundle, destination, trusted_digest, *, require_media=False):
+def rehearse(bundle, destination, trusted_digest, *, require_media=False, require_archive=False):
     source = Path(bundle)
-    manifest = check_complete(source, trusted_digest, require_media=require_media)
+    manifest = check_complete(source, trusted_digest, require_media=require_media,
+                              require_archive=require_archive)
     restored = restore_offline(source, destination, trusted_digest)
     primary = compare(source / 'memory.db', restored / 'memory.db')
     secondary = {}

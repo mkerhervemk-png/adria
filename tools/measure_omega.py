@@ -59,9 +59,12 @@ def measure(root, count):
 
     bundle = root / "bundle"
     target = root / "restored"
+    archive_path = "/media/adria_memoire"
+    (root / "options.json").write_text(json.dumps({"archive_dossier": archive_path}), encoding="utf-8")
     digest, capture_ms = elapsed(lambda: capture(primary, root, bundle, writers_stopped=True,
                                                  media=media))
-    recovery, rehearse_ms = elapsed(lambda: rehearse(bundle, target, digest, require_media=True))
+    recovery, rehearse_ms = elapsed(lambda: rehearse(bundle, target, digest, require_media=True,
+                                                     require_archive=True))
     continuity = compare(primary, target / "memory.db", tables=("lignes", "vecteurs"))
     assert recovery["preserved"] and continuity["preserved"] and all(recovery["secondary"].values())
     assert not recovery["media_missing"] and recovery["media_files"] == len(ALLOW)
@@ -73,6 +76,7 @@ def measure(root, count):
         "primary_bytes": primary.stat().st_size, "capture_ms": capture_ms,
         "rehearsal_ms": rehearse_ms, "memory_continuity": continuity,
         "secondary_identical": recovery["secondary"], "media_files": recovery["media_files"],
+        "archive_dossier": recovery["archive_dossier"],
         "media_missing": recovery["media_missing"], "live_activation": False,
     }
 
